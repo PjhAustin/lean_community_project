@@ -1,0 +1,131 @@
+"""Exercise HTTP/JSON ASGI requests through the actual app and Lean backend.
+
+Uses the ASGI protocol directly, avoiding an extra HTTP testing dependency.
+The local Uvicorn listener is also checked manually using the README command.
+"""
+
+import asyncio
+import json
+import unittest
+from unittest.mock import patch
+
+from backend.lean_interface import LeanBackendError
+from backend.main import app
+from backend.level_loader import load_levels
+from backend.lean_interface import ROOT
+
+
+async def exchange(method: str, path: str, payload: dict | None = None):
+    incoming = asyncio.Queue()
+    await incoming.put({"type": "http.request", "body": json.dumps(payload).encode(), "more_body": False})
+    outgoing = []
+    scope = {
+        "type": "http", "asgi": {"version": "3.0", "spec_version": "2.3"},
+        "http_version": "1.1", "method": method, "scheme": "http",
+        "path": path, "raw_path": path.encode(), "query_string": b"",
+        "root_path": "", "headers": [(b"content-type", b"application/json")],
+        "server": ("127.0.0.1", 8000), "client": ("127.0.0.1", 40000),
+    }
+
+    async def send(message):
+        outgoing.append(message)
+
+    await app(scope, incoming.get, send)
+    status = next(message["status"] for message in outgoing if message["type"] == "http.response.start")
+    body = b"".join(message.get("body", b"") for message in outgoing if message["type"] == "http.response.body")
+    try:
+        return status, json.loads(body)
+    except ValueError:
+        return status, body.decode()
+
+
+async def post(payload: dict) -> tuple[int, dict]:
+    return await exchange("POST", "/api/check", payload)
+
+
+class HTTPTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.lifespan = app.router.lifespan_context(app)
+        await self.lifespan.__aenter__()
+
+    async def asyncTearDown(self):
+        await self.lifespan.__aexit__(None, None, None)
+
+    async def test_real_check(self):
+        app.state.adapter.levels = load_levels(ROOT / "tests" / "fixtures")
+        status, body = await post({"levelId": "level_01", "moduleId": "abstract_x"})
+        self.assertEqual(status, 200)
+        self.assertTrue(body["ok"])
+        self.assertEqual(body["inferredType"], "a")
+        self.assertEqual(body["contextId"], "abstract_x")
+
+    async def test_reject_raw_lean_and_unknown_modules(self):
+        status, _ = await post({"levelId": "level_01", "moduleId": "nat", "cmd": "#check Nat"})
+        self.assertEqual(status, 422)
+        status, body = await post({"levelId": "level_01", "moduleId": "unknown"})
+        self.assertEqual(status, 404)
+        self.assertEqual(body["error"]["code"], "UNKNOWN_MODULE")
+
+    async def test_transport_failures_are_explicit(self):
+        app.state.adapter.levels = load_levels(ROOT / "tests" / "fixtures")
+        for code, expected_status in [("LEAN_UNAVAILABLE", 503), ("LEAN_TIMEOUT", 504), ("LEAN_PROTOCOL_ERROR", 502)]:
+            with self.subTest(code=code), patch.object(
+                app.state.adapter.lean, "run_command", side_effect=LeanBackendError(code, "injected transport failure")
+            ):
+                status, body = await post({"levelId": "level_01", "moduleId": "nat"})
+                self.assertEqual(status, expected_status)
+                self.assertEqual(body["error"]["code"], code)
+                self.assertNotIn("inferredType", body)
+
+    async def test_lesson_and_color_configuration(self):
+        status, level = await exchange("GET", "/api/levels/level_01")
+        self.assertEqual(status, 200)
+        self.assertEqual(level["kind"], "markdown")
+        self.assertEqual(level["modules"], [])
+        status, content = await exchange("GET", "/api/levels/level_01/content")
+        self.assertEqual(status, 200)
+        self.assertIn("## 类型与项", content)
+        self.assertNotIn("Type", content)
+        status, colors = await exchange("GET", "/api/colors")
+        self.assertEqual(status, 200)
+        self.assertEqual(colors["typeColors"]["nat"], "#DBEAFE")
+        self.assertEqual(colors["categoryColors"]["proof"], "#EDE9FE")
+        status, _ = await exchange("GET", "/api/levels/missing")
+        self.assertEqual(status, 404)
+
+    async def test_serves_frontend_assets(self):
+        status, page = await exchange("GET", "/")
+        self.assertEqual(status, 200, "Build the frontend before running the full test suite")
+        self.assertIn('src="/assets/main.js"', page)
+        status, script = await exchange("GET", "/assets/main.js")
+        self.assertEqual(status, 200)
+        self.assertIn("getLevel", script)
+        status, css = await exchange("GET", "/styles/main.css")
+        self.assertEqual(status, 200)
+        self.assertIn("--color-text", css)
+
+    async def test_chapters_and_markdown_introduction(self):
+        status, catalog = await exchange("GET", "/api/chapters")
+        self.assertEqual(status, 200)
+        self.assertEqual(len(catalog["chapters"]), 3)
+        self.assertEqual([chapter["nodes"] for chapter in catalog["chapters"][1:]], [[], []])
+        self.assertEqual(catalog["completedLevelIds"], ["level_01"])
+        self.assertEqual(catalog["chapters"][0]["nodes"][0]["prerequisites"], [])
+        self.assertEqual(catalog["chapters"][0]["nodes"][1]["prerequisites"], ["level_01"])
+        status, introduction = await exchange("GET", "/api/levels/level_01/introduction")
+        self.assertEqual(status, 200)
+        self.assertIn("# 基础类型与命题", introduction)
+        self.assertNotIn("Type", introduction)
+        status, _ = await exchange("GET", "/api/levels/missing/introduction")
+        self.assertEqual(status, 404)
+
+    async def test_atlas_configuration(self):
+        status, atlas = await exchange("GET", "/api/atlas")
+        self.assertEqual(status, 200)
+        self.assertEqual(atlas["groups"][0]["label"], "Type")
+        self.assertEqual([entry["label"] for entry in atlas["groups"][0]["entries"]], ["Nat", "Prop"])
+
+
+if __name__ == "__main__":
+    unittest.main()
+

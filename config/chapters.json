@@ -1,0 +1,27 @@
+{
+  "completedLevelIds": ["level_01"],
+  "chapters": [
+    {
+      "id": "basics",
+      "title": "前置教学",
+      "description": "基础类型与命题",
+      "nodes": [
+        { "id": "level_01", "title": "基础类型与命题", "prerequisites": [] },
+        { "id": "level_02", "title": "证明 Q", "label": "2.0", "prerequisites": ["level_01"] },
+        { "id": "level_02_1", "title": "第 2.1 关：用代码证明 Q", "label": "2.1", "prerequisites": ["level_02"], "rightOf": "level_02" }
+      ]
+    },
+    {
+      "id": "chapter_02",
+      "title": "第 2 章",
+      "description": "",
+      "nodes": []
+    },
+    {
+      "id": "chapter_03",
+      "title": "第 3 章",
+      "description": "",
+      "nodes": []
+    }
+  ]
+}

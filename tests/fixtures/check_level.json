@@ -1,0 +1,135 @@
+{
+  "id": "level_01",
+  "title": "基础类型与命题",
+  "contexts": [
+    {
+      "id": "empty",
+      "bindings": []
+    },
+    {
+      "id": "nat_x",
+      "bindings": [
+        {
+          "name": "x",
+          "type": "Nat"
+        }
+      ]
+    },
+    {
+      "id": "abstract_x",
+      "bindings": [
+        {
+          "name": "a",
+          "type": "Type"
+        },
+        {
+          "name": "x",
+          "type": "a"
+        }
+      ]
+    },
+    {
+      "id": "proposition",
+      "bindings": [
+        {
+          "name": "P",
+          "type": "Prop"
+        }
+      ]
+    },
+    {
+      "id": "proof",
+      "bindings": [
+        {
+          "name": "P",
+          "type": "Prop"
+        },
+        {
+          "name": "hp",
+          "type": "P"
+        }
+      ]
+    }
+  ],
+  "modules": [
+    {
+      "id": "nat",
+      "name": "Nat",
+      "expression": "Nat",
+      "type": "Type",
+      "category": "type",
+      "contextId": "empty",
+      "checkTarget": "Nat",
+      "description": "自然数类型。",
+      "visualTypeKey": "nat"
+    },
+    {
+      "id": "abstract_a",
+      "name": "a",
+      "expression": "a",
+      "type": "Type",
+      "category": "type",
+      "contextId": "abstract_x",
+      "checkTarget": "a",
+      "description": "这里假设的一个抽象类型。",
+      "visualTypeKey": "abstract"
+    },
+    {
+      "id": "nat_x",
+      "name": "x",
+      "expression": "x : Nat",
+      "type": "Nat",
+      "category": "term",
+      "contextId": "nat_x",
+      "checkTarget": "x",
+      "description": "这个例子中的 x 是一个自然数。",
+      "colorSourceId": "nat"
+    },
+    {
+      "id": "abstract_x",
+      "name": "x",
+      "expression": "x : a",
+      "type": "a",
+      "category": "term",
+      "contextId": "abstract_x",
+      "checkTarget": "x",
+      "description": "另一个例子中的 x 属于抽象类型 a。",
+      "colorSourceId": "abstract_a"
+    },
+    {
+      "id": "prop",
+      "name": "Prop",
+      "expression": "Prop",
+      "type": "Type",
+      "category": "type",
+      "contextId": "empty",
+      "checkTarget": "Prop",
+      "description": "命题所属的宇宙。",
+      "visualTypeKey": "prop"
+    },
+    {
+      "id": "proposition_p",
+      "name": "P",
+      "expression": "P : Prop",
+      "type": "Prop",
+      "category": "proposition",
+      "contextId": "proposition",
+      "checkTarget": "P",
+      "description": "这里假设的一个命题 P。",
+      "colorSourceId": "prop"
+    },
+    {
+      "id": "proof_hp",
+      "name": "hp",
+      "expression": "hp : P",
+      "type": "P",
+      "category": "proof",
+      "contextId": "proof",
+      "checkTarget": "hp",
+      "description": "先认识这一表达形式。",
+      "checkable": false
+    }
+  ],
+  "kind": "markdown",
+  "markdownFile": "content/level_01.md"
+}

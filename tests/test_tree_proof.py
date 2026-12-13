@@ -1,0 +1,94 @@
+import os
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import patch
+
+from backend.lean_interface import ROOT, LeanInterface, LeanBackendError
+from backend.lean_session import LeanSession
+from backend.level_loader import load_levels
+from backend.models import ProofStep
+from backend.tree_adapter import check_tree, InvalidTreeAction
+from backend.main import app
+from tests.test_http import exchange
+
+
+def step(method, args, target="root"):
+    return ProofStep(targetId=target, methodId=method, arguments=args)
+
+
+class RealTreeTests(unittest.TestCase):
+    def setUp(self):
+        self.level = load_levels(ROOT / "levels")["level_02"]
+        self.lean = LeanInterface()
+
+    def test_initial_context_and_apply_subgoal(self):
+        initial = check_tree(self.level, [], self.lean)
+        self.assertFalse(initial["complete"])
+        self.assertEqual(initial["nodes"][0]["expression"], "Q")
+        self.assertIn("h : P → Q", initial["nodes"][0]["context"])
+        partial = check_tree(self.level, [step("apply", ["h"])], self.lean)
+        self.assertTrue(partial["ok"])
+        self.assertFalse(partial["complete"])
+        self.assertEqual(partial["nodes"][1]["expression"], "P")
+        self.assertEqual(partial["nodes"][1]["parentId"], "root")
+
+    def test_both_proof_paths_and_apply_two_slots(self):
+        paths = [[step("exact", ["h", "hp"])], [step("apply", ["h", "hp"])],
+                 [step("apply", ["h"]), step("exact", ["hp"], "goal_1")]]
+        for steps in paths:
+            with self.subTest(steps=steps), patch.object(self.lean, "run_command", wraps=self.lean.run_command) as final_check:
+                result = check_tree(self.level, steps, self.lean)
+                self.assertTrue(result["ok"])
+                self.assertTrue(result["complete"])
+                final_check.assert_called_once_with(result["source"])
+                self.assertNotIn("sorry", result["source"])
+        self.assertIn("exact h hp", check_tree(self.level, paths[0], self.lean)["source"])
+
+    def test_incorrect_terms_remain_unproven(self):
+        for args in [["h"], ["hp"], ["hp", "h"]]:
+            with self.subTest(args=args):
+                result = check_tree(self.level, [step("exact", args)], self.lean)
+                self.assertFalse(result["ok"])
+                self.assertFalse(result["complete"])
+                self.assertEqual(result["steps"], [])
+                self.assertEqual(len(result["nodes"]), 1)
+                self.assertTrue(any(d["severity"] == "error" for d in result["diagnostics"]))
+
+    def test_unknown_methods_arguments_and_stale_targets_rejected(self):
+        for steps in [[step("unknown", ["hp"])], [step("exact", ["P"])],
+                      [step("exact", [])], [step("exact", ["hp"], "missing")],
+                      [step("exact", ["h", "hp"]), step("exact", ["hp"])]]:
+            with self.subTest(steps=steps), self.assertRaises(InvalidTreeAction):
+                check_tree(self.level, steps, self.lean)
+
+    def test_session_timeout_is_explicit(self):
+        lean = LeanInterface(timeout=0.1)
+        with patch.object(lean, "_launch_configuration", return_value=(
+            [sys.executable, "-c", "import time; time.sleep(30)"], Path.cwd(), dict(os.environ)
+        )):
+            with self.assertRaises(LeanBackendError) as caught:
+                with LeanSession(lean) as session:
+                    session.request({"cmd": "#check Nat"})
+            self.assertEqual(caught.exception.code, "LEAN_TIMEOUT")
+            self.assertIsNotNone(session.process.poll())
+
+
+class TreeHTTPTests(unittest.IsolatedAsyncioTestCase):
+    async def test_real_tree_endpoints_and_stateless_replay(self):
+        async with app.router.lifespan_context(app):
+            url = "/api/levels/level_02/tree"
+            status, initial = await exchange("GET", url + "/state")
+            self.assertEqual(status, 200)
+            self.assertEqual(initial["nodes"][0]["expression"], "Q")
+            status, partial = await exchange("POST", url + "/apply", step("apply", ["h"]).model_dump())
+            self.assertEqual(status, 200)
+            body = {**step("exact", ["hp"], "goal_1").model_dump(), "steps": partial["steps"]}
+            status, final = await exchange("POST", url + "/apply", body)
+            self.assertEqual(status, 200)
+            self.assertTrue(final["complete"])
+            self.assertNotIn("steps", final["steps"][-1])
+            status, _ = await exchange("POST", url + "/apply", {**body, "cmd": "arbitrary"})
+            self.assertEqual(status, 422)
+            status, state = await exchange("GET", url + "/state")
+            self.assertFalse(state["complete"])

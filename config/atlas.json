@@ -1,0 +1,13 @@
+{
+  "groups": [
+    {
+      "id": "types",
+      "label": "Type",
+      "visualTypeKey": "type",
+      "entries": [
+        { "id": "nat", "label": "Nat", "visualTypeKey": "nat" },
+        { "id": "prop", "label": "Prop", "visualTypeKey": "prop" }
+      ]
+    }
+  ]
+}

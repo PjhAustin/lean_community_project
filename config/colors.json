@@ -1,0 +1,18 @@
+{
+  "typeColors": {
+    "type": "#E2E8F0",
+    "nat": "#DBEAFE",
+    "abstract": "#D1FAE5",
+    "prop": "#FEF3C7"
+  },
+  "categoryColors": {
+    "operation": "#E2E8F0",
+    "placeholder": "#E2E8F0",
+    "proof": "#EDE9FE"
+  },
+  "interface": {
+    "surface": "#FFFFFF",
+    "text": "#111827",
+    "border": "#64748B"
+  }
+}

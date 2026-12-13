@@ -1,0 +1,78 @@
+import unittest
+from unittest.mock import patch
+from backend.lean_interface import ROOT, LeanInterface
+from backend.level_loader import load_levels
+from backend.models import ProofStep
+from backend.code_adapter import check_code, InvalidProofCode, ReferenceTreeRequired
+from backend.main import app
+from tests.test_http import exchange
+
+
+REFERENCE = [ProofStep(targetId="root", methodId="exact", arguments=["h", "hp"])]
+
+
+class RealCodeTests(unittest.TestCase):
+    def setUp(self):
+        self.level = load_levels(ROOT / "levels")["level_02"]
+        self.lean = LeanInterface()
+
+    def test_two_proofs_and_partial_goal(self):
+        for source in ["exact h hp", "apply h\nexact hp", "apply h hp"]:
+            with self.subTest(source=source):
+                result = check_code(self.level, source, REFERENCE, self.lean)
+                self.assertTrue(result["complete"])
+                self.assertTrue(result["ok"])
+                self.assertEqual(result["goals"], [])
+        partial = check_code(self.level, "apply h", REFERENCE, self.lean)
+        self.assertTrue(partial["ok"])
+        self.assertFalse(partial["complete"])
+        self.assertEqual(partial["goals"][0]["expression"], "P")
+
+    def test_real_lean_errors_and_line_numbers(self):
+        result = check_code(self.level, "\nexact h", REFERENCE, self.lean)
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["errorLine"], 2)
+        self.assertEqual(result["goals"][0]["expression"], "Q")
+        self.assertIn("Type mismatch", result["diagnostics"][0]["data"])
+        result = check_code(self.level, "exact h hp\nexact hp", REFERENCE, self.lean)
+        self.assertFalse(result["complete"])
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["errorLine"], 2)
+
+    def test_forbidden_language_rejected_before_starting_lean(self):
+        with patch.object(self.lean, "_launch_configuration", side_effect=AssertionError("must not launch")):
+            for source in ["", "by\nexact h hp", "#eval IO.println 1", "import Lean", "exact (h hp)",
+                           "exact h hp; run_tac pure ()", "exact P", "apply h -- comment", "exact h hp hp"]:
+                with self.subTest(source=source), self.assertRaises(InvalidProofCode):
+                    check_code(self.level, source, REFERENCE, self.lean)
+
+    def test_reference_must_be_a_complete_proof(self):
+        with self.assertRaises(ReferenceTreeRequired):
+            check_code(self.level, "exact h hp", [], self.lean)
+
+
+class CodeHTTPTests(unittest.IsolatedAsyncioTestCase):
+    async def test_reference_metadata_and_actual_info(self):
+        async with app.router.lifespan_context(app):
+            status, level = await exchange("GET", "/api/levels/level_02_1")
+            self.assertEqual(status, 200)
+            self.assertEqual(level["code"]["referenceLevelId"], "level_02")
+            self.assertEqual(level["code"]["starterCode"], "")
+            self.assertEqual([m["id"] for m in level["code"]["allowedMethods"]], ["apply", "exact", "h", "hp"])
+            self.assertTrue(all(m["codeExamples"] for m in level["code"]["allowedMethods"]))
+            steps = [step.model_dump() for step in REFERENCE]
+            status, reference = await exchange("POST", "/api/levels/level_02_1/code/reference", {"steps": steps})
+            self.assertEqual(status, 200)
+            self.assertTrue(reference["state"]["complete"])
+            self.assertFalse(reference["initial"]["complete"])
+            status, result = await exchange("POST", "/api/levels/level_02_1/code/check", {"source": "apply h", "referenceSteps": steps})
+            self.assertEqual(status, 200)
+            self.assertEqual(result["goals"][0]["expression"], "P")
+
+    async def test_missing_reference_and_arbitrary_source_are_not_executed(self):
+        async with app.router.lifespan_context(app):
+            status, _ = await exchange("POST", "/api/levels/level_02_1/code/reference", {"steps": []})
+            self.assertEqual(status, 409)
+            status, result = await exchange("POST", "/api/levels/level_02_1/code/check", {"source": "#eval 1"})
+            self.assertEqual(status, 422)
+            self.assertEqual(result["error"]["code"], "INVALID_PROOF_CODE")

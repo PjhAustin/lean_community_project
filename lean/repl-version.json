@@ -1,0 +1,7 @@
+{
+  "repository": "https://github.com/leanprover-community/repl.git",
+  "tag": "v4.24.0",
+  "commit": "8fff8552292860d349b459d6a811e6915671dc0d",
+  "toolchain": "leanprover/lean4:v4.24.0"
+}
+

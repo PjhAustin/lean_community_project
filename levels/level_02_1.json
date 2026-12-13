@@ -1,0 +1,12 @@
+{
+  "id": "level_02_1",
+  "title": "第 2.1 关：用代码证明 Q",
+  "kind": "code",
+  "code": {
+    "engine": "lean",
+    "referenceLevelId": "level_02",
+    "prompt": "参考左侧本次构建的证明树，在右侧填写 by 后的证明代码。",
+    "starterCode": "",
+    "allowedMethods": []
+  }
+}

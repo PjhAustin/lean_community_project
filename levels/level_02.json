@@ -1,0 +1,80 @@
+{
+  "id": "level_02",
+  "title": "证明 Q",
+  "kind": "tree",
+  "contexts": [
+    {
+      "id": "implication",
+      "bindings": [
+        {
+          "name": "P",
+          "type": "Prop"
+        },
+        {
+          "name": "Q",
+          "type": "Prop"
+        },
+        {
+          "name": "h",
+          "type": "P → Q"
+        },
+        {
+          "name": "hp",
+          "type": "P"
+        }
+      ]
+    }
+  ],
+  "tree": {
+    "engine": "lean",
+    "goalVisualTypeKey": "prop",
+    "prompt": "已知 P、Q : Prop，h : P → Q，hp : P。证明 Q。",
+    "contextId": "implication",
+    "rootGoal": {
+      "id": "root",
+      "expression": "Q"
+    },
+    "methods": [
+      {
+        "id": "apply",
+        "label": "apply",
+        "kind": "tactic",
+        "operation": "apply",
+        "codeExamples": [
+          "apply h",
+          "apply h hp"
+        ]
+      },
+      {
+        "id": "exact",
+        "label": "exact",
+        "kind": "tactic",
+        "operation": "exact",
+        "codeExamples": [
+          "exact hp",
+          "exact h hp"
+        ]
+      },
+      {
+        "id": "h",
+        "label": "h",
+        "kind": "term",
+        "expression": "h",
+        "codeExamples": [
+          "h : P → Q",
+          "h hp : Q"
+        ]
+      },
+      {
+        "id": "hp",
+        "label": "hp",
+        "kind": "term",
+        "expression": "hp",
+        "codeExamples": [
+          "hp : P"
+        ]
+      }
+    ],
+    "nextLevelId": "level_02_1"
+  }
+}
