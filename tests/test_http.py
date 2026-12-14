@@ -80,12 +80,13 @@ class HTTPTests(unittest.IsolatedAsyncioTestCase):
     async def test_lesson_and_color_configuration(self):
         status, level = await exchange("GET", "/api/levels/level_01")
         self.assertEqual(status, 200)
-        self.assertEqual(level["kind"], "markdown")
+        self.assertEqual(level["kind"], "tutorial")
         self.assertEqual(level["modules"], [])
+        self.assertEqual([page["flipIds"] for page in level["tutorial"]["pages"]],
+                         [["type", "nat", "prop"], ["term_a", "term_p"]])
+        self.assertEqual(level["tutorial"]["nextLevelId"], "level_02")
         status, content = await exchange("GET", "/api/levels/level_01/content")
-        self.assertEqual(status, 200)
-        self.assertIn("## 类型与项", content)
-        self.assertNotIn("Type", content)
+        self.assertEqual(status, 404)
         status, colors = await exchange("GET", "/api/colors")
         self.assertEqual(status, 200)
         self.assertEqual(colors["typeColors"]["nat"], "#DBEAFE")
@@ -114,8 +115,8 @@ class HTTPTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(catalog["chapters"][0]["nodes"][1]["prerequisites"], ["level_01"])
         status, introduction = await exchange("GET", "/api/levels/level_01/introduction")
         self.assertEqual(status, 200)
-        self.assertIn("# 基础类型与命题", introduction)
-        self.assertNotIn("Type", introduction)
+        self.assertIn("# 认识类型与项", introduction)
+        self.assertIn("Type", introduction)
         status, _ = await exchange("GET", "/api/levels/missing/introduction")
         self.assertEqual(status, 404)
 

@@ -20,14 +20,14 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   assert.equal(await page.locator('.node-circle').first().isEnabled(), true);
   await page.locator('.node-circle').first().click();
   await page.locator('.markdown h2').waitFor();
-  assert.match(await page.locator('.markdown code').first().innerText(), /Nat/);
+  assert.match(await page.locator('.markdown').innerText(), /Nat/);
   await page.screenshot({ path: out + '/introduction.png', fullPage: true });
   await page.getByRole('button', { name: '关闭介绍' }).click();
   assert.equal(await page.locator('aside').isVisible(), false);
   await page.locator('.node-circle').first().focus();
   await page.keyboard.press('Enter');
   await page.getByRole('button', { name: '进入关卡', exact: true }).click();
-  await page.locator(".markdown-lesson").waitFor();
+  await page.locator(".tutorial").waitFor();
   assert.equal(await page.locator(".module-card").count(), 0);
   await page.getByRole('button', { name: '返回关卡树' }).click();
   await page.getByRole('button', { name: '返回章节' }).click();
@@ -49,8 +49,9 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   await page.locator('.chapter-card').first().waitFor();
   const strip = page.locator('.chapter-strip');
   assert.ok(await strip.evaluate(el => el.scrollWidth > el.clientWidth));
-  await strip.evaluate(el => { el.style.scrollSnapType = 'none'; el.scrollLeft = 500; });
-  assert.ok(await strip.evaluate(el => el.scrollLeft > 0));
+  await strip.hover();
+  await page.mouse.wheel(500, 0);
+  await page.waitForFunction(() => document.querySelector('.chapter-strip').scrollLeft > 0);
   await page.locator('.chapter-card').first().click();
   assert.equal(await page.locator('svg line').count(), 4);
   assert.equal(await page.locator('[data-level-id="b"]').isEnabled(), true);
@@ -64,6 +65,6 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   assert.equal(await page.evaluate(() => window.bad), undefined);
   assert.equal(await page.locator('.markdown li').innerText(), '条目');
   assert.deepEqual(errors, []);
-  console.log('Navigation passed: chapters, sidebar Markdown, close/back, keyboard, pure Markdown lesson, mobile, scroll, branches, all-prerequisite locking, safe Markdown. Screenshots: ' + out);
+  console.log('Navigation passed: chapters, sidebar Markdown, close/back, keyboard, tutorial entry, mobile, scroll, branches, all-prerequisite locking, safe Markdown. Screenshots: ' + out);
  } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

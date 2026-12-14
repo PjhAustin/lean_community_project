@@ -56,7 +56,14 @@ export interface CodeInfo {
 export interface Level {
   id: string;
   title: string;
-  kind: "markdown" | "tree" | "code";
+  kind: "markdown" | "tree" | "code" | "tutorial";
+  tutorial: {
+    universeLabel: string;
+    cards: (GameModule & {front: string; row: number; column: number; examples: string; note: string})[];
+    edges: {fromId: string; toId: string}[];
+    pages: {title: string; paragraphs: string[]; visibleIds: string[]; flipIds: string[]; buttonLabel: string}[];
+    nextLevelId: string;
+  } | null;
   markdownFile: string | null;
   tree: TreeExercise | null;
   code: CodeExercise | null;

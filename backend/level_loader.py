@@ -19,6 +19,27 @@ def load_levels(directory: Path) -> dict[str, Level]:
             raise ValueError("Exercise levels cannot contain Markdown lesson configuration")
         if (level.kind == "tree" and level.code is not None) or (level.kind == "code" and level.tree is not None):
             raise ValueError("Exercise kind does not match configuration")
+        if level.kind == "tutorial":
+            tutorial = level.tutorial
+            if tutorial is None or level.tree is not None or level.code is not None or not tutorial.pages:
+                raise ValueError("Tutorial requires exclusive page configuration")
+            cards = {card.id: card for card in tutorial.cards}
+            if len(cards) != len(tutorial.cards) or "universe" in cards:
+                raise ValueError("Duplicate tutorial card ID")
+            for page in tutorial.pages:
+                if not set(page.visibleIds) <= cards.keys() or not set(page.flipIds) <= set(page.visibleIds) or len(set(page.flipIds)) != len(page.flipIds):
+                    raise ValueError("Invalid tutorial page references")
+            for card in tutorial.cards:
+                if card.contextId not in {context.id for context in level.contexts}:
+                    raise ValueError("Missing tutorial Lean context")
+                if card.category not in ("type", "term"):
+                    raise ValueError("Unsupported tutorial card category")
+                if card.category == "term" and (card.colorSourceId not in cards or cards[card.colorSourceId].category != "type"):
+                    raise ValueError("Missing tutorial term color source")
+            if any(edge.fromId not in cards or edge.toId not in {*cards, "universe"} for edge in tutorial.edges):
+                raise ValueError("Invalid tutorial diagram edge")
+        elif level.tutorial is not None:
+            raise ValueError("Tutorial configuration does not match kind")
         if level.id in levels:
             raise ValueError(f"Duplicate level ID: {level.id}")
         context_ids = [context.id for context in level.contexts]
@@ -58,6 +79,8 @@ def load_levels(directory: Path) -> dict[str, Level]:
     if not levels:
         raise ValueError("No level configuration found")
     for level in levels.values():
+        if level.tutorial and level.tutorial.nextLevelId not in levels:
+            raise ValueError("Missing tutorial next level")
         if level.code and level.code.referenceLevelId:
             source = levels.get(level.code.referenceLevelId)
             if source is None or source.kind != "tree" or source.tree is None or source.tree.engine != "lean":

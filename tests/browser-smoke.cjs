@@ -21,17 +21,17 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
    await page.locator('.atlas-sidebar').waitFor();
   };
   await enter();
-  assert.equal(await page.locator('.markdown-lesson').count(), 1);
-  assert.equal(await page.locator('.module-card, .lesson .check-button').count(), 0);
-  assert.match(await page.locator('.markdown-lesson').innerText(), /x : Nat/);
-  assert.doesNotMatch(await page.locator('.markdown-lesson').innerText(), /\bType\b|点击检查/);
+  assert.equal(await page.locator('.tutorial').count(), 1);
+  assert.equal(await page.locator('.tutorial-card').count(), 3);
+  assert.match(await page.locator('.tutorial-title').innerText(), /认识类型/);
+  assert.equal(await page.locator('.tutorial-next').isDisabled(), true);
   assert.equal(checks.length, 0);
   const atlas = page.getByRole('complementary', { name: '图鉴册' });
   assert.equal(await atlas.locator('.atlas-group').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(226, 232, 240)');
   await atlas.getByRole('button', { name: 'Type', exact: true }).click();
   assert.deepEqual(await atlas.locator('.atlas-entry').allTextContents(), ['Nat', 'Prop']);
   assert.deepEqual(await atlas.locator('.atlas-entry').evaluateAll(items => items.map(el => getComputedStyle(el).backgroundColor)), ['rgb(219, 234, 254)', 'rgb(254, 243, 199)']);
-  await page.screenshot({ path: output + '/markdown.png', fullPage: true });
+  await page.screenshot({ path: output + '/tutorial.png', fullPage: true });
   await atlas.getByRole('button', { name: '收起图鉴册' }).click();
   assert.equal(await atlas.locator('.atlas-content').isVisible(), false);
   await atlas.getByRole('button', { name: '展开图鉴册' }).click();
@@ -39,7 +39,7 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   await page.setViewportSize({ width: 375, height: 812 });
   await atlas.getByRole('button', { name: '收起图鉴册' }).click();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-  await page.screenshot({ path: output + '/markdown-mobile.png', fullPage: true });
+  await page.screenshot({ path: output + '/tutorial-mobile.png', fullPage: true });
   await page.setViewportSize({ width: 1280, height: 900 });
 
   // Synthetic exercise metadata exercises framework UI only. No new levels
@@ -79,6 +79,6 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
    assert.equal(await page.locator('.proof-goal, textarea').count(), 0);
   }
   assert.deepEqual(errors, []);
-  console.log('Passed: pure Markdown without check requests; atlas colors/collapse; mobile; drag submission; controlled-code form; explicit unavailable executor; empty framework states. Screenshots: ' + output);
+  console.log('Passed: tutorial without check requests; atlas colors/collapse; mobile; drag submission; controlled-code form; explicit unavailable executor; empty framework states. Screenshots: ' + output);
  } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

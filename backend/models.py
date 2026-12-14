@@ -70,13 +70,43 @@ class CodeExercise(Model):
     engine: Literal["lean"] | None = None
 
 
+class TutorialCard(GameModule):
+    front: str
+    row: Annotated[int, Field(ge=2, le=8)]
+    column: Annotated[int, Field(ge=1, le=3)]
+    examples: str = ""
+    note: str = ""
+
+
+class TutorialPage(Model):
+    title: str
+    paragraphs: list[str]
+    visibleIds: list[Identifier]
+    flipIds: list[Identifier]
+    buttonLabel: str
+
+
+class TutorialEdge(Model):
+    fromId: Identifier
+    toId: Identifier
+
+
+class Tutorial(Model):
+    universeLabel: str
+    cards: list[TutorialCard]
+    edges: list[TutorialEdge]
+    pages: list[TutorialPage]
+    nextLevelId: Identifier
+
+
 class Level(Model):
     id: Identifier
     title: str
-    kind: Literal["markdown", "tree", "code"] = "markdown"
+    kind: Literal["markdown", "tree", "code", "tutorial"] = "markdown"
     markdownFile: str | None = None
     tree: TreeExercise | None = None
     code: CodeExercise | None = None
+    tutorial: Tutorial | None = None
     contexts: list[Context] = Field(default_factory=list)
     modules: list[GameModule] = Field(default_factory=list)
 

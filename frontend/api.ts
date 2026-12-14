@@ -110,7 +110,8 @@ export async function submitControlledCode(levelId: string, source: string, refe
 export async function getLevel(id: string): Promise<Level> {
   const data = await request(`/api/levels/${encodeURIComponent(id)}`) as Level | null;
   if (!data || data.id !== id || typeof data.title !== "string" ||
-      !["markdown", "tree", "code"].includes(data.kind) ||
+      !["markdown", "tree", "code", "tutorial"].includes(data.kind) ||
+      (data.kind === "tutorial" && !Array.isArray(data.tutorial?.pages)) ||
       (data.kind === "markdown" && typeof data.markdownFile !== "string")) {
     throw new ApiError("INVALID_RESPONSE");
   }

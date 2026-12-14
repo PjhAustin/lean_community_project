@@ -71,6 +71,16 @@ class RealLeanTests(unittest.TestCase):
         response = self.lean.run_command("#check (0 : Prop)")
         self.assertTrue(any(m["severity"] == "error" for m in response["messages"]))
 
+    def test_tutorial_card_types_match_real_lean_in_their_context(self):
+        level = load_levels(ROOT / "levels")["level_01"]
+        bindings = level.contexts[0].bindings
+        declarations = "\n".join(f"variable ({binding.name} : {binding.type})" for binding in bindings)
+        commands = "\n".join(f"#check {card.checkTarget}" for card in level.tutorial.cards)
+        response = self.lean.run_command(declarations + "\n" + commands)
+        self.assertFalse(any(m["severity"] == "error" for m in response["messages"]))
+        self.assertEqual([m["data"] for m in response["messages"] if m["severity"] == "info"],
+                         ["Type : Type 1", "Nat : Type", "Prop : Type", "a : Nat", "p : Prop"])
+
     def test_original_example_n(self):
         response = self.lean.run_command("variable (n : Nat)\n#check n")
         self.assertTrue(any(m["severity"] == "info" and m["data"] == "n : Nat"

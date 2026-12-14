@@ -30,8 +30,11 @@ test('missing color references are errors, not a misleading fallback color', () 
   assert.throws(() => moduleColor({ ...find('nat_x'), colorSourceId: 'missing' }, level.modules, colors));
 });
 
-test('configured teaching text excludes the deferred topic and proof operations', () => {
-  assert.doesNotMatch(readFileSync(new URL("../../levels/content/level_01.md", import.meta.url), "utf8"), /\bType\b/);
-  for (const module of level.modules) assert.doesNotMatch(module.expression, /\bType\b/);
-  assert.equal(find('proof_hp').checkable, false);
+test('tutorial terms inherit Nat and Prop colors and type cards use configured colors', () => {
+  const tutorial = JSON.parse(readFileSync(new URL('../../levels/level_01.json', import.meta.url), 'utf8')).tutorial;
+  const card = id => tutorial.cards.find(item => item.id === id);
+  for (const [source, term] of [['nat', 'term_a'], ['prop', 'term_p']]) {
+    assert.equal(moduleColor(card(source), tutorial.cards, colors), moduleColor(card(term), tutorial.cards, colors));
+  }
+  assert.equal(moduleColor(card('type'), tutorial.cards, colors), colors.typeColors.type);
 });

@@ -1,6 +1,173 @@
 {
   "id": "level_01",
-  "title": "基础类型与命题",
-  "kind": "markdown",
-  "markdownFile": "content/level_01.md"
+  "title": "认识类型与项",
+  "kind": "tutorial",
+  "contexts": [
+    {
+      "id": "tutorial",
+      "bindings": [
+        {
+          "name": "a",
+          "type": "Nat"
+        },
+        {
+          "name": "p",
+          "type": "Prop"
+        }
+      ]
+    }
+  ],
+  "tutorial": {
+    "universeLabel": "Type 1",
+    "cards": [
+      {
+        "id": "type",
+        "name": "Type",
+        "expression": "Type",
+        "type": "Type 1",
+        "category": "type",
+        "contextId": "tutorial",
+        "checkTarget": "Type",
+        "checkable": false,
+        "front": "Type",
+        "row": 2,
+        "column": 2,
+        "description": "用于描述许多常见类型本身的类型。Type 实际上是 Type 0 的简写。",
+        "examples": "",
+        "note": "",
+        "visualTypeKey": "type"
+      },
+      {
+        "id": "nat",
+        "name": "Nat",
+        "expression": "Nat",
+        "type": "Type",
+        "category": "type",
+        "contextId": "tutorial",
+        "checkTarget": "Nat",
+        "checkable": false,
+        "front": "Nat",
+        "row": 3,
+        "column": 1,
+        "description": "Natural Number，自然数的类型，用于描述自然数。",
+        "examples": "",
+        "note": "",
+        "visualTypeKey": "nat"
+      },
+      {
+        "id": "prop",
+        "name": "Prop",
+        "expression": "Prop",
+        "type": "Type",
+        "category": "type",
+        "contextId": "tutorial",
+        "checkTarget": "Prop",
+        "checkable": false,
+        "front": "Prop",
+        "row": 3,
+        "column": 3,
+        "description": "Proposition，命题的类型，用于描述可以讨论真假的陈述。",
+        "examples": "",
+        "note": "",
+        "visualTypeKey": "prop"
+      },
+      {
+        "id": "term_a",
+        "name": "a",
+        "expression": "a : Nat",
+        "type": "Nat",
+        "category": "term",
+        "contextId": "tutorial",
+        "checkTarget": "a",
+        "checkable": false,
+        "front": "Term",
+        "row": 4,
+        "column": 1,
+        "description": "a 是一个属于 Nat（自然数类型）的 Term，可以是任意一个自然数。",
+        "examples": "0、1、2、3、……",
+        "note": "目前，我们只知道 a 是一个自然数，并不知道它的具体数值。",
+        "colorSourceId": "nat"
+      },
+      {
+        "id": "term_p",
+        "name": "p",
+        "expression": "p : Prop",
+        "type": "Prop",
+        "category": "term",
+        "contextId": "tutorial",
+        "checkTarget": "p",
+        "checkable": false,
+        "front": "Term",
+        "row": 4,
+        "column": 3,
+        "description": "p 是一个属于 Prop（命题的类型）的 Term，可以是任意一个命题。",
+        "examples": "1 + 1 = 2、3 > 5、2 = 2。",
+        "note": "目前，我们只知道 p 是一个命题，并不知道它的具体内容，也不知道它是否成立。",
+        "colorSourceId": "prop"
+      }
+    ],
+    "edges": [
+      {
+        "fromId": "type",
+        "toId": "universe"
+      },
+      {
+        "fromId": "nat",
+        "toId": "type"
+      },
+      {
+        "fromId": "prop",
+        "toId": "type"
+      },
+      {
+        "fromId": "term_a",
+        "toId": "nat"
+      },
+      {
+        "fromId": "term_p",
+        "toId": "prop"
+      }
+    ],
+    "pages": [
+      {
+        "title": "认识类型 · Type",
+        "paragraphs": [
+          "在 Lean 中，每一个 Term（项）都有自己的类型，而类型本身也有自己的类型。",
+          "许多常见的基础类型都属于 `Type`，而 `Type` 本身则属于更高一级的 `Type 1`。这样的层级关系可以不断向上延伸。",
+          "在这一章，我们先来认识几个基本的类型。"
+        ],
+        "visibleIds": [
+          "type",
+          "nat",
+          "prop"
+        ],
+        "flipIds": [
+          "type",
+          "nat",
+          "prop"
+        ],
+        "buttonLabel": "下一页"
+      },
+      {
+        "title": "认识项 · Term",
+        "paragraphs": [
+          "接着，我们可以引入属于某个类型的 Term（项）。",
+          "在 Lean 中，我们使用冒号 `:` 来表示一个 Term 与其类型之间的关系。冒号的左边是 Term，右边则是它所属的类型。"
+        ],
+        "visibleIds": [
+          "type",
+          "nat",
+          "prop",
+          "term_a",
+          "term_p"
+        ],
+        "flipIds": [
+          "term_a",
+          "term_p"
+        ],
+        "buttonLabel": "进入下一关"
+      }
+    ],
+    "nextLevelId": "level_02"
+  }
 }

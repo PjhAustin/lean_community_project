@@ -5,10 +5,16 @@ Web 前端使用 HTML、CSS、TypeScript，Python FastAPI 负责 HTTP/JSON 接�
 ## 当前范围
 
 - 章节选择器中，居中卡片放大，滑动结束自动吸附对齐；支持鼠标拖动、触控板、滚轮及触摸滑动，首尾有小幅阻力并回弹。保留关卡前置关系树和 Markdown 介绍侧栏。
-- 三种关卡框架：`markdown`（纯讲解）、`tree`（拖拽方法到目标）、`code`（受控证明代码输入）。
-- 第一关 `level_01` 为纯 Markdown，没有模块卡片和检查按钮；第二关 `level_02` 为真实 Lean 树形证明题，初始目标 Q；第 2.1 关 `level_02_1` 将本次证明树与代码输入、Lean Info 并列显示。
+- 关卡支持 `markdown`（纯讲解）、`tutorial`（分页翻卡教学）、`tree`（拖拽方法到目标）、`code`（受控证明代码输入）。
+- 第一关 `level_01` 为两页翻卡教学：认识类型、认识项；第二关 `level_02` 为真实 Lean 树形证明题，初始目标 Q；第 2.1 关 `level_02_1` 将本次证明树与代码输入、Lean Info 并列显示。
 - 所有关卡提供可切换的图鉴册与方法册，树形关卡默认方法册，侧栏可收起。两级图鉴中，`Type` 灰蓝、`Nat` 浅蓝、`Prop` 浅黄，均通过统一配置管理。
 - 全局完成配置保持只读；本次通过第二关后临时解锁 2.1，刷新清除。部署不在当前范围。
+
+## 第一关：认识类型与项
+
+第一页展示 `Type 1`、`Type`、`Nat`、`Prop` 的关系，按 `Type → Nat → Prop` 的顺序解锁翻卡；全部翻开后才能进入第二页。第二页增加 `a : Nat`、`p : Prop`，依次翻开后才能进入第二关。关系箭头始终从对象指向其类型。
+
+项卡片继承对应类型的颜色，以虚线边框区分；配色仍来自 `config/colors.json`。文字、卡片、翻开顺序、关系及下一关入口配置在 `levels/level_01.json`。翻卡仅控制本次进入关卡的阅读顺序，不执行证明、不写入全局完成状态；重新进入恢复初始状态。
 
 ## 第二关：证明 Q
 
@@ -74,14 +80,15 @@ npm --prefix frontend run build
 | 文件 | 用途 |
 | --- | --- |
 | `config/chapters.json` | 章节顺序、节点、前置关系及 `completedLevelIds` |
-| `levels/level_01.json` | 关卡类型、标题和正文路径 |
+| `levels/level_01.json` | 两页翻卡教学的文字、卡片、顺序和类型关系 |
 | `levels/level_02.json` | 第二关上下文、目标、方法/项白名单及代码示例 |
 | `levels/level_02_1.json` | 第 2.1 关，关联第二关 |
-| `levels/content/level_01.md` | 现有纯 Markdown 关卡正文 |
+| `levels/content/level_01.md` | 旧版纯 Markdown 正文，当前第一关不再读取 |
 | `levels/introductions/level_01.md` | 关卡树左侧介绍 |
 | `config/atlas.json` | 图鉴一级、二级条目及颜色引用 |
 | `config/colors.json` | 分开管理类型、类别及界面颜色 |
 | `frontend/components/lesson.ts` | 按关卡类型分派页面 |
+| `frontend/components/tutorial.ts` | 两页翻卡、顺序解锁和类型关系图 |
 | `frontend/components/proof-exercises.ts` / `live-tree.ts` | 题型分派、树形证明交互及代码输入框架 |
 | `frontend/components/code-workspace.ts` / `split-workspace.ts` | 三栏代码工作区、Lean Info 和拖动分隔线 |
 | `frontend/proof-memory.ts` | 当前页面内存中的已验证证明步骤，刷新清除 |
@@ -93,12 +100,12 @@ npm --prefix frontend run build
 | `backend/logic_adapter.py` / `lean_interface.py` | 已实现的受控标识符 `#check`、真实 REPL 通信和超时处理 |
 | `tests/fixtures/check_level.json` | 原有基础模块与上下文，仅用于真实 Lean 回归测试 |
 
-关卡 `kind` 只允许 `markdown`、`tree`、`code`。Markdown 关卡需配置 `markdownFile`，该路径相对于 `levels/`，禁止绝对路径及 `..`。
+关卡 `kind` 允许 `markdown`、`tutorial`、`tree`、`code`。Markdown 关卡需配置 `markdownFile`，该路径相对于 `levels/`，禁止绝对路径及 `..`。翻卡关卡使用独立 `tutorial` 配置，不设置 `markdownFile`。
 树形和代码框架允许暂不配置 `tree`、`code` 题目字段，此时明确显示未配置。配置题目时，必须引用存在的 Lean 上下文，且方法 ID 唯一。
 
 前置关系位于同一章节，所有前置 ID 都在 `completedLevelIds` 中时节点可进入，无前置的节点可直接进入。启动时检查缺失引用、重复 ID 和循环依赖。
 
-图鉴通过 `visualTypeKey` 引用 `typeColors`，不比较 Lean 类型名称，不参与验证。教学正文暂不讲解 `Type`，图鉴显示该名称是后续明确要求。
+图鉴及类型卡通过 `visualTypeKey` 引用 `typeColors`，项卡通过 `colorSourceId` 引用对应类型卡，不比较 Lean 类型名称，不参与验证。
 
 ## 接口
 
@@ -113,7 +120,7 @@ npm --prefix frontend run build
 | `POST /api/levels/{id}/tree/apply` | 提交 `targetId`、`methodId`、`arguments` 和此前的 `steps`，返回真实节点及诊断 |
 | `POST /api/levels/{id}/code/reference` | 用 `steps` 重新验证本次第二关引用树并返回只读状态 |
 | `POST /api/levels/{id}/code/check` | 受控证明体 `source` 与 `referenceSteps`，返回 Lean 目标和诊断；未配置模板仍不执行 |
-| `POST /api/check` | 已有受控模块检查，只接受 `levelId`、`moduleId`，当前纯 Markdown 关卡不配置模块 |
+| `POST /api/check` | 已有受控模块检查，只接受 `levelId`、`moduleId`，第一关翻卡不发起此检查 |
 
 现有 `#check` 适配器只依据 Lean 诊断判定结果，不使用配置中的类型补齐或伪造输出。每次请求携带完整上下文并启动独立 REPL，超时终止、回收进程组。
 Lean 不可用、超时或协议错误明确返回 503、504 或 502。没有模拟成功数据。
@@ -127,12 +134,13 @@ npm --prefix frontend test
 .venv/bin/python -m pip check
 ```
 
-`verify_checks.py` 和 Lean 集成测试读取 `tests/fixtures`，保持原有 7 个基础模块的真实 Lean 检查覆盖，不把这些模块重新加入纯 Markdown 关卡。缺少 Lean 时测试失败，不跳过后宣称成功。
+`verify_checks.py` 和 Lean 集成测试读取 `tests/fixtures`，保持原有 7 个基础模块的真实 Lean 检查覆盖。缺少 Lean 时测试失败，不跳过后宣称成功。
 
 可选浏览器脚本使用环境中已有的 Playwright 和 Chrome，不引入项目依赖。先启动服务，再执行：
 
 ```sh
 node tests/browser-smoke.cjs /path/to/existing/playwright/project
+node tests/browser-tutorial.cjs /path/to/existing/playwright/project
 node tests/browser-navigation.cjs /path/to/existing/playwright/project
 node tests/browser-tree-proof.cjs /path/to/existing/playwright/project
 node tests/browser-code-workspace.cjs /path/to/existing/playwright/project
@@ -141,7 +149,7 @@ node tests/browser-chapter-carousel.cjs /path/to/existing/playwright/project
 
 测试目录内的占位题目只验证框架，不纳入游戏。浏览器只注入框架配置和失败响应，不伪造 Lean 证明成功。后端测试确认用户自由源码不会进入 Lean 或子进程。第二关仅接收白名单方法/项 ID，由服务端生成 apply/exact 指令；客户端不能传入战术源码、上下文或 REPL 状态编号。每次请求独立重放受控历史，最多 32 步，交互会话设有超时与进程回收。
 
-本轮验证：40 项后端测试、13 项前端测试通过。第二关浏览器测试使用真实 Lean，覆盖默认方法册、册间切换、形态切换、自动验证、两条证明路径、错误组合和修改后重放；已检查证明步骤截图。
+第二关浏览器测试使用真实 Lean，覆盖默认方法册、册间切换、形态切换、自动验证、两条证明路径、错误组合和修改后重放；已检查证明步骤截图。
 
 第 2.1 关浏览器验证覆盖本次引用树、只读性、初始比例、指针与键盘调整分隔线、方法示例、真实代码证明、错误反馈、临时解锁和刷新清除；已检查初始与调整后截图。
 
