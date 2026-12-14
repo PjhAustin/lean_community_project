@@ -624,15 +624,50 @@ h2 {
 }
 
 .tree-viewport {
-  overflow: auto;
-  background-image: radial-gradient(#E5E9F2 1px, transparent 1px);
+  position: relative;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  background-color: var(--surface);
+  background-image: radial-gradient(#E5E9F2 1.1px, transparent 1.1px);
   background-size: 24px 24px;
+}
+
+.tree-viewport.is-panning {
+  cursor: grabbing;
 }
 
 .tree-stage {
   position: relative;
   height: 600px;
   min-width: 420px;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.map-canvas-controls {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(6px);
+}
+
+.map-zoom-readout {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  min-width: 38px;
+  text-align: center;
+  color: var(--text-muted);
 }
 
 .tree-stage svg {

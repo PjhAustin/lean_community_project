@@ -62,12 +62,158 @@ export function chapterTree(chapter: Chapter, catalog: Catalog, enter: (id: stri
   panel.hidden = true;
 
   const viewport = element("div", "tree-viewport");
-  viewport.setAttribute("aria-label", "关卡前置关系图");
+  viewport.setAttribute("aria-label", "关卡前置关系画布，可拖动平移和缩放");
+  viewport.tabIndex = 0;
   const stage = element("div", "tree-stage");
   const positions = layoutNodes(chapter.nodes);
   if (chapter.nodes.some(node => node.rightOf)) {
     stage.style.minWidth = `${Math.max(680, chapter.nodes.length * 220)}px`;
   }
+
+  // Interactive pan & zoom state for the level-map canvas
+  let panX = 0;
+  let panY = 0;
+  let zoom = 1;
+  let suppressNodeClickUntil = 0;
+
+  const zoomReadout = element("span", "map-zoom-readout", "100%");
+  const applyTransform = () => {
+    stage.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${zoom})`;
+    viewport.style.backgroundPosition = `${panX}px ${panY}px`;
+    const gridStep = Math.max(12, Math.round(24 * zoom));
+    viewport.style.backgroundSize = `${gridStep}px ${gridStep}px`;
+    zoomReadout.textContent = `${Math.round(zoom * 100)}%`;
+    viewport.dataset.pan = `${Math.round(panX)},${Math.round(panY)}`;
+    viewport.dataset.zoom = zoom.toFixed(2);
+  };
+
+  const setZoom = (next: number, focalClientX?: number, focalClientY?: number) => {
+    const clamped = Math.max(0.5, Math.min(1.8, Math.round(next * 100) / 100));
+    if (focalClientX !== undefined && focalClientY !== undefined) {
+      const rect = viewport.getBoundingClientRect();
+      const rx = focalClientX - rect.left;
+      const ry = focalClientY - rect.top;
+      const ratio = clamped / zoom;
+      panX = rx - (rx - panX) * ratio;
+      panY = ry - (ry - panY) * ratio;
+    } else {
+      const rect = viewport.getBoundingClientRect();
+      const rx = rect.width / 2;
+      const ry = rect.height / 2;
+      const ratio = clamped / zoom;
+      panX = rx - (rx - panX) * ratio;
+      panY = ry - (ry - panY) * ratio;
+    }
+    zoom = clamped;
+    applyTransform();
+  };
+
+  const resetView = () => {
+    panX = 0;
+    panY = 0;
+    zoom = 1;
+    applyTransform();
+  };
+
+  let panGesture: {
+    pointerId: number;
+    startX: number;
+    startY: number;
+    originPanX: number;
+    originPanY: number;
+    moved: boolean;
+  } | null = null;
+
+  viewport.addEventListener("pointerdown", event => {
+    if (event.button !== 0) return;
+    if ((event.target as HTMLElement | null)?.closest(".map-canvas-controls")) return;
+    panGesture = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      originPanX: panX,
+      originPanY: panY,
+      moved: false,
+    };
+  });
+
+  viewport.addEventListener("pointermove", event => {
+    if (!panGesture || event.pointerId !== panGesture.pointerId) return;
+    const dx = event.clientX - panGesture.startX;
+    const dy = event.clientY - panGesture.startY;
+    if (!panGesture.moved) {
+      if (Math.hypot(dx, dy) < 6) return;
+      panGesture.moved = true;
+      viewport.classList.add("is-panning");
+      try { viewport.setPointerCapture(event.pointerId); } catch {}
+    }
+    event.preventDefault();
+    panX = panGesture.originPanX + dx;
+    panY = panGesture.originPanY + dy;
+    applyTransform();
+  });
+
+  const endPan = (event: PointerEvent) => {
+    if (!panGesture || event.pointerId !== panGesture.pointerId) return;
+    const wasMoved = panGesture.moved;
+    panGesture = null;
+    viewport.classList.remove("is-panning");
+    if (viewport.hasPointerCapture(event.pointerId)) {
+      try { viewport.releasePointerCapture(event.pointerId); } catch {}
+    }
+    if (wasMoved) suppressNodeClickUntil = performance.now() + 250;
+  };
+  viewport.addEventListener("pointerup", endPan);
+  viewport.addEventListener("pointercancel", endPan);
+  viewport.addEventListener("lostpointercapture", event => {
+    if (event.target === viewport) endPan(event);
+  });
+  viewport.addEventListener("click", event => {
+    if (event.detail > 0 && performance.now() < suppressNodeClickUntil) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, true);
+
+  viewport.addEventListener("wheel", event => {
+    event.preventDefault();
+    if (event.ctrlKey || event.metaKey) {
+      setZoom(zoom + (event.deltaY < 0 ? 0.08 : -0.08), event.clientX, event.clientY);
+    } else {
+      panX -= event.deltaX;
+      panY -= event.deltaY;
+      applyTransform();
+    }
+  }, { passive: false });
+
+  viewport.addEventListener("keydown", event => {
+    if (event.target !== viewport) return;
+    const step = 48;
+    if (event.key === "ArrowLeft") { event.preventDefault(); panX += step; applyTransform(); }
+    else if (event.key === "ArrowRight") { event.preventDefault(); panX -= step; applyTransform(); }
+    else if (event.key === "ArrowUp") { event.preventDefault(); panY += step; applyTransform(); }
+    else if (event.key === "ArrowDown") { event.preventDefault(); panY -= step; applyTransform(); }
+    else if (event.key === "+" || event.key === "=") { event.preventDefault(); setZoom(zoom + 0.12); }
+    else if (event.key === "-") { event.preventDefault(); setZoom(zoom - 0.12); }
+    else if (event.key === "0") { event.preventDefault(); resetView(); }
+  });
+
+  const controls = element("div", "map-canvas-controls");
+  controls.setAttribute("role", "toolbar");
+  controls.setAttribute("aria-label", "画布视角控制");
+  const zoomOutBtn = element("button", "subtle-btn subtle-btn-icon", "−");
+  zoomOutBtn.type = "button";
+  zoomOutBtn.setAttribute("aria-label", "缩小关卡地图");
+  zoomOutBtn.addEventListener("click", () => setZoom(zoom - 0.15));
+  const zoomInBtn = element("button", "subtle-btn subtle-btn-icon", "+");
+  zoomInBtn.type = "button";
+  zoomInBtn.setAttribute("aria-label", "放大关卡地图");
+  zoomInBtn.addEventListener("click", () => setZoom(zoom + 0.15));
+  const resetBtn = element("button", "subtle-btn", "重置视角");
+  resetBtn.type = "button";
+  resetBtn.addEventListener("click", () => resetView());
+  controls.append(zoomOutBtn, zoomReadout, zoomInBtn, resetBtn);
+  applyTransform();
 
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 100 100");
@@ -166,7 +312,7 @@ export function chapterTree(chapter: Chapter, catalog: Catalog, enter: (id: stri
     stage.append(wrapper);
   });
 
-  viewport.append(stage);
+  viewport.append(stage, controls);
   workspace.append(panel, viewport);
   main.append(title, workspace);
   return main;
