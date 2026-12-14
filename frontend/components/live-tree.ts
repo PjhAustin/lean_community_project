@@ -7,18 +7,31 @@ import { arityStepper, methodBook } from "./method-book.js";
 import { PointerDragManager, type DragPayload, type DropCandidate } from "./drag-manager.js";
 import {
   affectedDownstreamSteps,
-  buildCodePreview,
-  explainProofState,
   ProofHistory,
   type Draft,
 } from "./proof-history.js";
+import { setupProofCanvas } from "./proof-canvas.js";
+import { buildReadOnlyTree } from "./read-only-tree.js";
+import { buildCodePreview, explainProofState, formatStep } from "./proof-feedback.js";
 import { forgetProof, rememberProof } from "../proof-memory.js";
 
 export interface LiveTreeOptions {
+  signal?: AbortSignal;
   referenceState?: TreeState;
   atlas?: Atlas;
   onNavigate?: (id: string) => void;
   onRegisterReset?: (resetFn: () => void) => void;
+}
+
+export function bindProofShortcuts(
+  host: Window, signal: AbortSignal | undefined,
+  onDown: (event: KeyboardEvent) => void, onUp: (event: KeyboardEvent) => void,
+  dispose: () => void,
+): void {
+  if (signal?.aborted) return dispose();
+  host.addEventListener("keydown", onDown, { signal });
+  host.addEventListener("keyup", onUp, { signal });
+  signal?.addEventListener("abort", dispose, { once: true });
 }
 
 interface PendingUpstreamAction {
@@ -26,76 +39,6 @@ interface PendingUpstreamAction {
   affectedCount: number;
   description: string;
   apply: () => void;
-}
-
-function buildReadOnlyTree(level: Level, colors: Colors, state: TreeState): HTMLElement {
-  const exercise = level.tree!;
-  const methods = new Map(exercise.methods.map(m => [m.id, m]));
-  const root = element("section", "tree-exercise live-tree read-only-tree");
-  const context = element("pre", "proof-context", state.nodes[0]?.context ?? "");
-  const board = element("div", "proof-board live-proof-board");
-  board.setAttribute("aria-label", "从左到右的证明树");
-
-  const build = (id: string): HTMLElement => {
-    const node = state.nodes.find(item => item.id === id)!;
-    const branch = element("div", "proof-branch");
-    branch.dataset.goalId = id;
-
-    const target = element("div", "proof-goal");
-    target.dataset.targetId = id;
-    target.style.backgroundColor = typeColor(exercise.goalVisualTypeKey!, colors);
-    target.append(element("code", "goal-expression", node.expression));
-
-    const accepted = state.steps.find(step => step.targetId === id);
-    const children = state.nodes.filter(item => item.parentId === id);
-
-    const line = element("div", "proof-link");
-    line.title = "只读证明连接";
-    line.setAttribute("aria-label", "证明连接");
-    line.setAttribute("role", "group");
-    if (!accepted) line.classList.add("proof-stub");
-
-    branch.append(target, line);
-
-    if (accepted) {
-      const method = methods.get(accepted.methodId)!;
-      const installed = element("div", "installed-method proof-method is-verified");
-      installed.dataset.methodFor = id;
-      installed.style.backgroundColor = categoryColor("operation", colors);
-
-      const top = element("div", "installed-method-head");
-      top.append(
-        element("code", "installed-method-name", method.label),
-        element("span", "read-only-arity", `${accepted.arguments.length} 个空位`),
-      );
-      installed.append(top);
-
-      const slots = element("div", "method-slots");
-      accepted.arguments.forEach((term, index) => {
-        const slot = element("div", "method-slot is-filled", methods.get(term)?.label ?? term);
-        slot.dataset.slotIndex = String(index);
-        slot.style.backgroundColor = categoryColor("proof", colors);
-        slot.setAttribute("aria-label", `${method.label} 的第 ${index + 1} 个空位`);
-        slots.append(slot);
-      });
-      installed.append(slots);
-      installed.append(element("p", "goal-state", `已应用 ${node.method}`));
-      branch.append(installed);
-    }
-
-    if (children.length) {
-      const list = element("div", "proof-children");
-      if (children.length === 1) list.classList.add("single-child");
-      children.forEach(child => list.append(build(child.id)));
-      branch.append(list);
-    }
-    return branch;
-  };
-
-  board.append(build(exercise.rootGoal.id));
-  const note = element("p", "exercise-feedback", "第二关本次构建的证明树（只读）。");
-  root.append(element("p", "readonly-prompt", exercise.prompt), context, board, note);
-  return root;
 }
 
 export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOptions): HTMLElement {
@@ -118,14 +61,11 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
   let pendingUpstream: PendingUpstreamAction | null = null;
   let linkedHoverTarget: string | null = null;
   let newlyCreatedGoalId: string | null = null;
+  const hintsList = exercise.hints ?? [];
   let revealedHints = 0;
   let activeLeftBook: "图鉴册" | "方法册" = "方法册";
   let leftCollapsed = false;
   let activeDrawer: "code" | "hints" | "info" | null = null;
-  let panX = 0;
-  let panY = 0;
-  let zoom = 1;
-  let spacePressed = false;
   let initialState: TreeState | null = null;
 
   const current = (): TreeState => history.current().state;
@@ -271,14 +211,14 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
   const zoomOutBtn = element("button", "subtle-btn subtle-btn-icon", "−");
   zoomOutBtn.type = "button";
   zoomOutBtn.setAttribute("aria-label", "缩小画布");
-  zoomOutBtn.addEventListener("click", () => setZoom(zoom - 0.12));
+  zoomOutBtn.addEventListener("click", () => zoomBy(-0.12));
 
   const zoomLabel = element("span", "zoom-readout", "100%");
 
   const zoomInBtn = element("button", "subtle-btn subtle-btn-icon", "+");
   zoomInBtn.type = "button";
   zoomInBtn.setAttribute("aria-label", "放大画布");
-  zoomInBtn.addEventListener("click", () => setZoom(zoom + 0.12));
+  zoomInBtn.addEventListener("click", () => zoomBy(0.12));
 
   const fitBtn = element("button", "subtle-btn", "适配画布");
   fitBtn.type = "button";
@@ -323,12 +263,6 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
   drawerHost.hidden = true;
 
   const codeLinesHost = element("div", "code-preview-lines");
-  const hintsList = [
-    "先看目标：我们要证明的是 Q。已知 h : P → Q（如果有 P 就能得到 Q）和 hp : P。",
-    "两步法：将 1 个空位的 apply 拖到目标 Q 右侧线路上，再把 h 拖入空位；新目标变成 P 后，再对其使用 exact hp。",
-    "一步法：也可以把 exact 切换为 2 个空位，拖到目标 Q 右侧线路上，依次填入 h 和 hp（对应 exact h hp）。",
-  ];
-
   mainStage.append(
     titleEl,
     promptEl,
@@ -344,109 +278,9 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
 
   shell.append(sidebar, mainStage);
 
-  // Canvas Pan & Zoom
-  const applyCanvasTransform = () => {
-    canvasTransform.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${zoom})`;
-    zoomLabel.textContent = `${Math.round(zoom * 100)}%`;
-    canvasViewport.dataset.zoom = zoom.toFixed(2);
-    canvasViewport.dataset.pan = `${Math.round(panX)},${Math.round(panY)}`;
-  };
-  applyCanvasTransform();
-
-  const setZoom = (next: number, focalClientX?: number, focalClientY?: number) => {
-    const clamped = Math.max(0.5, Math.min(1.8, Math.round(next * 100) / 100));
-    if (focalClientX !== undefined && focalClientY !== undefined) {
-      const rect = canvasViewport.getBoundingClientRect();
-      const rx = focalClientX - rect.left;
-      const ry = focalClientY - rect.top;
-      const ratio = clamped / zoom;
-      panX = rx - (rx - panX) * ratio;
-      panY = ry - (ry - panY) * ratio;
-    }
-    zoom = clamped;
-    applyCanvasTransform();
-  };
-
-  const fitCanvas = () => {
-    const vpW = canvasViewport.clientWidth;
-    const vpH = canvasViewport.clientHeight;
-    const contentW = board.scrollWidth || 220;
-    const contentH = board.scrollHeight || 120;
-    if (!vpW || !vpH) return;
-    if (contentW <= vpW - 24 && contentH <= vpH - 24) {
-      zoom = 1;
-      panX = 0;
-      panY = 0;
-    } else {
-      const scaleX = (vpW - 32) / Math.max(contentW, 1);
-      const scaleY = (vpH - 32) / Math.max(contentH, 1);
-      zoom = Math.max(0.55, Math.min(1, Math.min(scaleX, scaleY)));
-      panX = 8;
-      panY = Math.max(0, (vpH - contentH * zoom) / 2 - 12);
-    }
-    applyCanvasTransform();
-  };
-
-  const scrollGoalIntoViewIfNeeded = (goalId: string) => {
-    const el = board.querySelector<HTMLElement>(`.proof-goal[data-target-id="${CSS.escape(goalId)}"]`);
-    if (!el) return;
-    const vpRect = canvasViewport.getBoundingClientRect();
-    const elRect = el.getBoundingClientRect();
-    const margin = 36;
-    let dx = 0;
-    let dy = 0;
-    if (elRect.right > vpRect.right - margin) dx = (vpRect.right - margin) - elRect.right;
-    else if (elRect.left < vpRect.left + margin) dx = (vpRect.left + margin) - elRect.left;
-    if (elRect.bottom > vpRect.bottom - margin) dy = (vpRect.bottom - margin) - elRect.bottom;
-    else if (elRect.top < vpRect.top + margin) dy = (vpRect.top + margin) - elRect.top;
-    if (dx !== 0 || dy !== 0) {
-      panX += dx;
-      panY += dy;
-      applyCanvasTransform();
-    }
-  };
-
-  // Canvas pointer pan (blank area or Space+drag)
-  let panDrag: { pointerId: number; startX: number; startY: number; originPanX: number; originPanY: number } | null = null;
-  canvasViewport.addEventListener("pointerdown", event => {
-    if (event.button !== 0 || dragManager.isDragging()) return;
-    const target = event.target as HTMLElement;
-    const isInteractive = Boolean(target.closest(".proof-goal, .proof-method, .proof-link[data-line-for], button, select"));
-    if (isInteractive && !spacePressed) return;
-    event.preventDefault();
-    canvasViewport.focus({ preventScroll: true });
-    panDrag = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, originPanX: panX, originPanY: panY };
-    canvasViewport.classList.add("is-panning");
-    try { canvasViewport.setPointerCapture(event.pointerId); } catch {}
-  });
-  canvasViewport.addEventListener("pointermove", event => {
-    if (!panDrag || event.pointerId !== panDrag.pointerId) return;
-    panX = panDrag.originPanX + (event.clientX - panDrag.startX);
-    panY = panDrag.originPanY + (event.clientY - panDrag.startY);
-    applyCanvasTransform();
-  });
-  const endPan = (event: PointerEvent) => {
-    if (!panDrag || event.pointerId !== panDrag.pointerId) return;
-    if (canvasViewport.hasPointerCapture(event.pointerId)) {
-      try { canvasViewport.releasePointerCapture(event.pointerId); } catch {}
-    }
-    panDrag = null;
-    canvasViewport.classList.remove("is-panning");
-  };
-  canvasViewport.addEventListener("pointerup", endPan);
-  canvasViewport.addEventListener("pointercancel", endPan);
-
-  canvasViewport.addEventListener("wheel", event => {
-    if (event.ctrlKey || event.metaKey) {
-      event.preventDefault();
-      setZoom(zoom + (event.deltaY < 0 ? 0.08 : -0.08), event.clientX, event.clientY);
-    } else if (Math.abs(event.deltaX) > 0 || zoom !== 1 || panX !== 0 || panY !== 0) {
-      event.preventDefault();
-      panX -= event.deltaX;
-      panY -= event.deltaY;
-      applyCanvasTransform();
-    }
-  }, { passive: false });
+  const { fitCanvas, scrollGoalIntoViewIfNeeded, zoomBy } = setupProofCanvas(
+    canvasViewport, canvasTransform, board, zoomLabel, () => dragManager.isDragging(),
+  );
 
   // Drag Manager
   const dragManager = new PointerDragManager({
@@ -541,6 +375,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
 
   // Upstream guard
   const withUpstreamGuard = (targetId: string, description: string, action: () => void) => {
+    if (busy) return;
     const affected = affectedDownstreamSteps(current().steps, targetId);
     if (affected > 0) {
       pendingUpstream = { targetId, affectedCount: affected, description, apply: action };
@@ -625,8 +460,8 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
       void submitStep(targetId, nextDraft, baseState.steps);
     } else {
       feedbackMessage.textContent = nextDraft
-        ? "把 h、hp 拖入空位；填满后自动检查。"
-        : "已移除方法。将方法拖到目标右侧的线路上，再填入 h 或 hp。";
+        ? "把证明项拖入空位；填满后自动检查。"
+        : "已移除方法。将方法拖到目标右侧的线路上，再填入证明项。";
       render();
     }
   };
@@ -711,7 +546,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
       checkingTargetId = null;
       if (state.ok) {
         drafts.delete(targetId);
-        history.push(state, drafts);
+        history.replaceCurrent(state, drafts);
         if (state.complete) {
           rememberProof(level.id, state.steps);
           feedbackMessage.textContent = "Lean 证明检查通过，所有目标已解决。";
@@ -764,13 +599,23 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
   };
 
   const performUndo = () => {
+    if (busy) return;
     const snap = history.undo();
     if (snap) restoreSnapshot(snap);
   };
 
   const performRedo = () => {
+    if (busy) return;
     const snap = history.redo();
-    if (snap) restoreSnapshot(snap);
+    if (!snap) return;
+    restoreSnapshot(snap);
+    // A rejected edit has a full draft but no verified step. Recheck it on redo.
+    for (const [id, draft] of drafts) {
+      if (draft.slots.every(slot => slot !== null)) {
+        void submitStep(id, draft, snap.state.steps);
+        break;
+      }
+    }
   };
 
   const performReset = () => {
@@ -790,7 +635,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
     drafts = new Map();
     forgetProof(level.id);
     history.reset(initialState);
-    feedbackMessage.textContent = "将方法拖到目标右侧的线路上，再填入 h 或 hp。";
+    feedbackMessage.textContent = "将方法拖到目标右侧的线路上，再填入证明项。";
     render();
     requestAnimationFrame(() => fitCanvas());
   };
@@ -799,17 +644,11 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
 
   // Global keyboard shortcuts
   const handleGlobalKeyDown = (event: KeyboardEvent) => {
-    if (!shell.isConnected) {
-      window.removeEventListener("keydown", handleGlobalKeyDown);
-      window.removeEventListener("keyup", handleGlobalKeyUp);
-      return;
-    }
     const activeEl = document.activeElement as HTMLElement | null;
     const inTextInput = Boolean(activeEl && (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA" || activeEl.isContentEditable));
     if (inTextInput) return;
 
     if (event.code === "Space" && document.activeElement === canvasViewport) {
-      spacePressed = true;
       canvasViewport.classList.add("is-space-pan");
       event.preventDefault();
       return;
@@ -839,12 +678,14 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
   };
   const handleGlobalKeyUp = (event: KeyboardEvent) => {
     if (event.code === "Space") {
-      spacePressed = false;
       canvasViewport.classList.remove("is-space-pan");
     }
   };
-  window.addEventListener("keydown", handleGlobalKeyDown);
-  window.addEventListener("keyup", handleGlobalKeyUp);
+  const signal = options?.signal;
+  bindProofShortcuts(window, signal, handleGlobalKeyDown, handleGlobalKeyUp, () => {
+    requestSeq++;
+    dragManager.destroy();
+  });
 
   // Render subtle step explanation (shown when subgoal appears or error occurs)
   const renderStepNote = () => {
@@ -857,7 +698,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
       stepNoteEl.hidden = true;
       return;
     }
-    const exp = explainProofState(state, drafts, methods, lastErrorRaw);
+    const exp = explainProofState(state, drafts, methods, lastErrorRaw, exercise.explanations);
     stepNoteEl.hidden = false;
     stepNoteEl.className = `step-note-box explain-${exp.tone}`;
     stepNoteEl.replaceChildren(
@@ -876,6 +717,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
 
   // Render on-demand Drawer (Code Preview / Hints / Lean Info)
   const renderDrawer = () => {
+    if (!initialState) return;
     drawerBtns.forEach((btn, key) => btn.setAttribute("aria-pressed", String(key === activeDrawer)));
     if (!activeDrawer) {
       drawerHost.hidden = true;
@@ -915,7 +757,9 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
       });
       head.append(revealBtn);
       const body = element("div", "hints-body");
-      if (revealedHints === 0) {
+      if (!hintsList.length) {
+        body.append(element("p", "muted-note", "本关暂无提示。"));
+      } else if (revealedHints === 0) {
         body.append(element("p", "muted-note", "点击右上角按钮逐级展开提示。"));
       } else {
         const ol = element("ol", "hints-list");
@@ -924,7 +768,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
       }
       drawerHost.replaceChildren(head, body);
     } else if (activeDrawer === "info") {
-      const exp = explainProofState(state, drafts, methods, lastErrorRaw);
+      const exp = explainProofState(state, drafts, methods, lastErrorRaw, exercise.explanations);
       const wrap = element("div", "lean-info-panel-body");
       const explainBox = element("div", `explain-box explain-${exp.tone}`);
       explainBox.append(element("strong", "explain-title", exp.title), element("p", "explain-body", exp.body));
@@ -948,11 +792,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
     }
     completionCard.hidden = false;
     const usedMethods = [...new Set(state.steps.map(s => methods.get(s.methodId)?.label ?? s.methodId))];
-    const codeLines = state.steps.map(s => {
-      const op = methods.get(s.methodId)?.operation ?? s.methodId;
-      const args = s.arguments.map(a => methods.get(a)?.expression ?? a);
-      return `  ${op} ${args.join(" ")}`;
-    });
+    const codeLines = state.steps.map(step => "  " + formatStep(step, methods));
     const headerLine = state.source.split("\n").find(l => l.startsWith("example ")) ?? "";
 
     const head = element("div", "completion-head");
@@ -972,7 +812,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
     actions.append(retryChallenge);
 
     if (exercise.nextLevelId && options?.onNavigate) {
-      const nextBtn = element("button", "check-button next-code-level", "进入第 2.1 关");
+      const nextBtn = element("button", "check-button next-code-level", exercise.nextLabel ?? "进入下一关");
       nextBtn.type = "button";
       nextBtn.addEventListener("click", () => {
         if (current().complete && exercise.nextLevelId) options.onNavigate?.(exercise.nextLevelId);
@@ -1013,7 +853,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
       line.dataset.lineFor = id;
       line.tabIndex = 0;
       line.setAttribute("role", "button");
-      line.title = draft ? "拖入或点击以替换此方法" : "将 apply 或 exact 拖到线路上";
+      line.title = draft ? "拖入或点击以替换此方法" : "将方法拖到线路上";
       line.setAttribute("aria-label", draft ? `替换 ${node.expression} 右侧的方法` : `在 ${node.expression} 右侧线路安装方法`);
       if (!draft) line.classList.add("proof-stub");
 
@@ -1175,6 +1015,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
     retryBtn.hidden = true;
     try {
       const state = await getTreeState(level.id);
+      if (signal?.aborted) return;
       initialState = structuredClone(state);
       history.reset(state);
       contextPre.textContent = state.nodes[0]?.context ?? "";
@@ -1192,9 +1033,10 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
           },
         }),
       );
-      feedbackMessage.textContent = "将方法拖到目标右侧的线路上，再填入 h 或 hp。";
+      feedbackMessage.textContent = "将方法拖到目标右侧的线路上，再填入证明项。";
       render();
     } catch (error) {
+      if (signal?.aborted) return;
       const msg = errorText(error);
       serviceError = { message: msg, retry: () => void load() };
       feedbackMessage.textContent = msg;

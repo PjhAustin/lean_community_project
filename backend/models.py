@@ -51,7 +51,17 @@ class Goal(Model):
     expression: str
 
 
+class TreeExplanation(Model):
+    methodId: Identifier
+    arguments: list[Identifier] = Field(min_length=1, max_length=2)
+    goal: str
+    text: str = Field(min_length=1)
+
+
 class TreeExercise(Model):
+    hints: list[str] = Field(default_factory=list)
+    explanations: list[TreeExplanation] = Field(default_factory=list)
+    nextLabel: str | None = None
     prompt: str
     contextId: Identifier
     rootGoal: Goal

@@ -23,8 +23,11 @@ async function start(root: HTMLElement): Promise<void> {
     const [catalog, colors] = await Promise.all([getCatalog(), getColors()]);
     applyInterfaceColors(colors);
     let viewVersion = 0;
+    let activeLesson: AbortController | undefined;
 
     const show = (content: HTMLElement, meta: HeaderMeta) => {
+      activeLesson?.abort();
+      activeLesson = undefined;
       const header = element("header", "site-header");
       const left = element("div", "header-left");
       left.append(element("div", "brand", "Lean Logic"));
@@ -82,8 +85,10 @@ async function start(root: HTMLElement): Promise<void> {
 
         let resetHandler: (() => void) | null = null;
         const isLiveTree = level.kind === "tree" && level.tree?.engine === "lean";
+        const lifecycle = new AbortController();
         const lessonEl = lessonView(level, markdown, colors, nextId => void lesson(nextId, chapter), {
           atlas,
+          signal: lifecycle.signal,
           onNavigate: nextId => void lesson(nextId, chapter),
           onRegisterReset: fn => { resetHandler = fn; },
         });
@@ -94,6 +99,7 @@ async function start(root: HTMLElement): Promise<void> {
           onBack: () => tree(chapter),
           onReset: isLiveTree ? () => resetHandler?.() : undefined,
         });
+        activeLesson = lifecycle;
         document.title = `Lean Logic · ${level.title}`;
       } catch (error) {
         if (version !== viewVersion) return;

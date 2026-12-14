@@ -6,7 +6,7 @@ import { element } from "./dom.js";
 import { liveTreeView } from "./live-tree.js";
 import { splitWorkspace } from "./split-workspace.js";
 
-function renderHighlightedCode(container: HTMLElement, source: string, errorLine: number | null): void {
+function renderHighlightedCode(container: HTMLElement, source: string, errorLine: number | null, terms: Set<string>): void {
   const lines = source.length ? source.split("\n") : [""];
   container.replaceChildren();
   lines.forEach((raw, idx) => {
@@ -21,7 +21,7 @@ function renderHighlightedCode(container: HTMLElement, source: string, errorLine
         if (!tok) continue;
         if (/^(apply|exact)$/.test(tok)) {
           row.append(element("span", "tok-keyword", tok));
-        } else if (/^(h|hp)$/.test(tok)) {
+        } else if (terms.has(tok)) {
           row.append(element("span", "tok-term", tok));
         } else {
           row.append(document.createTextNode(tok));
@@ -49,10 +49,10 @@ export function codeWorkspace(level: Level, colors: Colors, onNavigate?: (id: st
   if (!proof) {
     const empty = element("div", "empty-state-card");
     empty.append(
-      element("h2", "", "尚未完成第二关"),
-      element("p", "", "请先在本次游玩中完成第二关，构建并验证证明树。刷新后需要重新完成。"),
+      element("h2", "", "尚未完成前置关卡"),
+      element("p", "", "请先在本次游玩中完成前置关卡，构建并验证证明树。刷新后需要重新完成。"),
     );
-    const back = element("button", "check-button", "前往第二关");
+    const back = element("button", "check-button", "前往前置关卡");
     back.type = "button";
     back.addEventListener("click", () => { if (exercise.referenceLevelId) onNavigate?.(exercise.referenceLevelId); });
     empty.append(back);
@@ -61,13 +61,13 @@ export function codeWorkspace(level: Level, colors: Colors, onNavigate?: (id: st
   }
 
   const treePane = element("section", "reference-tree-pane");
-  treePane.setAttribute("aria-label", "第二关证明树，只读");
+  treePane.setAttribute("aria-label", "前置关卡证明树，只读");
   const codePane = element("section", "code-input-pane");
   codePane.setAttribute("aria-label", "证明代码输入区");
   const infoPane = element("section", "lean-info-pane");
   infoPane.setAttribute("aria-label", "Lean Info");
 
-  treePane.append(element("h2", "pane-title", "第二关证明树 · 只读"));
+  treePane.append(element("h2", "pane-title", "前置关卡证明树 · 只读"));
   codePane.append(element("h2", "pane-title", "证明代码"));
   infoPane.append(element("h2", "pane-title", "Lean Info"));
 
@@ -99,14 +99,15 @@ export function codeWorkspace(level: Level, colors: Colors, onNavigate?: (id: st
   editor.value = exercise.starterCode;
   editor.maxLength = 10000;
   editor.spellcheck = false;
-  editor.placeholder = "例如：\napply h\nexact hp";
+  editor.placeholder = "请填写 by 后的证明步骤，每行一步";
+  const terms = new Set(exercise.allowedMethods.filter(m => m.kind === "term").map(m => m.expression ?? m.id));
   editorStage.append(highlightLayer, editor);
   editorShell.append(gutter, editorStage);
 
   let currentErrorLine: number | null = null;
   const syncEditorOverlay = () => {
     renderGutter(gutter, editor.value, currentErrorLine);
-    renderHighlightedCode(highlightLayer, editor.value, currentErrorLine);
+    renderHighlightedCode(highlightLayer, editor.value, currentErrorLine, terms);
     highlightLayer.scrollTop = editor.scrollTop;
     highlightLayer.scrollLeft = editor.scrollLeft;
     gutter.scrollTop = editor.scrollTop;

@@ -1,12 +1,20 @@
+import { getEventListeners } from "node:events";
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   ProofHistory,
   affectedDownstreamSteps,
+} from '../dist/components/proof-history.js';
+import { readFileSync } from 'node:fs';
+import { bindProofShortcuts } from '../dist/components/live-tree.js';
+import { PointerDragManager } from '../dist/components/drag-manager.js';
+import {
   buildCodePreview,
   explainProofState,
   summarizeLeanError,
-} from '../dist/components/proof-history.js';
+} from '../dist/components/proof-feedback.js';
+
+const { tree } = JSON.parse(readFileSync(new URL('../../levels/level_02.json', import.meta.url)));
 
 const methods = new Map([
   ['apply', { id: 'apply', label: 'apply', kind: 'tactic', operation: 'apply', expression: null, codeExamples: [] }],
@@ -101,7 +109,7 @@ test('buildCodePreview separates header, verified, draft, checking, and error li
 });
 
 test('explainProofState adapts to apply h subgoal P, two-step completion, and errors', () => {
-  const step1 = explainProofState(afterApplyH, new Map(), methods, null);
+  const step1 = explainProofState(afterApplyH, new Map(), methods, null, tree.explanations);
   assert.match(step1.body, /P 的证明变成 Q 的证明/);
 
   const done = explainProofState(afterExactHp, new Map(), methods, null);
@@ -109,5 +117,56 @@ test('explainProofState adapts to apply h subgoal P, two-step completion, and er
   assert.match(done.body, /apply h/);
 
   const err = summarizeLeanError('Type mismatch\n  h\nhas type\n  P → Q\nbut is expected to have type\n  Q');
-  assert.match(err, /apply h/);
+  assert.match(err, /P → Q.*需要 Q/);
+});
+
+test('Lean verification settles one edit and redo restores the verified state', () => {
+  const history = new ProofHistory();
+  history.reset(afterApplyH);
+  history.push(afterApplyH, new Map([['goal_1', { methodId: 'exact', slots: [null] }]]));
+  history.push(afterApplyH, new Map([['goal_1', { methodId: 'exact', slots: ['hp'] }]]));
+  history.replaceCurrent(afterExactHp, new Map());
+  assert.deepEqual(history.undo().drafts[0][1].slots, [null]);
+  assert.deepEqual(history.redo().state, afterExactHp);
+  assert.equal(history.canRedo(), false);
+});
+
+test('completion uses the verified operations and terms, including apply hp', () => {
+  for (const methodId of ['apply', 'exact']) {
+    for (const steps of [
+      [afterApplyH.steps[0], {targetId: 'goal_1', methodId, arguments: ['hp']}],
+      [{targetId: 'root', methodId, arguments: ['h', 'hp']}],
+    ]) {
+      const exp = explainProofState({...afterExactHp, steps}, new Map(), methods, null, tree.explanations);
+      assert.ok(exp.body.includes(steps.length === 1 ? methodId + ' h hp' : 'apply h → ' + methodId + ' hp'));
+      if (methodId === 'apply') assert.doesNotMatch(exp.body, /exact/);
+    }
+  }
+});
+
+test('unconfigured goals and arguments do not inherit level 2 hints', () => {
+  const state = structuredClone(afterApplyH);
+  state.nodes[1].expression = 'R';
+  state.steps[0].arguments = ['f'];
+  const exp = explainProofState(state, new Map(), methods, null, tree.explanations);
+  assert.match(exp.body, /apply f.*R/);
+  assert.doesNotMatch(exp.body, /hp|Q/);
+});
+
+test('leaving a lesson removes shortcuts and drag listeners immediately', t => {
+  const host = new EventTarget();
+  globalThis.window = host;
+  t.after(() => { delete globalThis.window; });
+  let calls = 0;
+  const count = () => calls++;
+  for (let i = 0; i < 3; i++) {
+    const controller = new AbortController();
+    const manager = new PointerDragManager({});
+    bindProofShortcuts(host, controller.signal, count, count, () => manager.destroy());
+    host.dispatchEvent(new Event('keydown'));
+    controller.abort();
+    host.dispatchEvent(new Event('keyup'));
+    for (const type of ['keydown', 'keyup', 'blur']) assert.equal(getEventListeners(host, type).length, 0);
+  }
+  assert.equal(calls, 3);
 });

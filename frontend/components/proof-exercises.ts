@@ -16,12 +16,13 @@ export function treeExerciseView(
   level: Level,
   colors: Colors,
   onNavigate?: (id: string) => void,
-  options?: { atlas?: Atlas; onRegisterReset?: (fn: () => void) => void },
+  options?: { atlas?: Atlas; signal?: AbortSignal; onRegisterReset?: (fn: () => void) => void },
 ): HTMLElement {
   if (level.tree?.engine === "lean") {
     return liveTreeView(level, colors, {
       atlas: options?.atlas,
       onNavigate,
+      signal: options?.signal,
       onRegisterReset: options?.onRegisterReset,
     });
   }

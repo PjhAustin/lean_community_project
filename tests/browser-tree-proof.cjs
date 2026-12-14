@@ -119,6 +119,7 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   // Undo & Redo
   await page.getByRole('button', { name: '撤销', exact: true }).click();
   assert.equal(await page.locator('.completion-card').isVisible(), false);
+  assert.equal(await installed('goal_1').locator('.method-slot.is-empty').count(), 1);
   await page.getByRole('button', { name: '重做', exact: true }).click();
   await page.locator('.completion-card').waitFor();
 
