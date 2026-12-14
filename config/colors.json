@@ -3,16 +3,16 @@
     "type": "#E2E8F0",
     "nat": "#DBEAFE",
     "abstract": "#D1FAE5",
-    "prop": "#FEF3C7"
+    "prop": "#FDE7AE"
   },
   "categoryColors": {
-    "operation": "#E2E8F0",
-    "placeholder": "#E2E8F0",
-    "proof": "#EDE9FE"
+    "operation": "#DCEAFF",
+    "placeholder": "#EEF2F9",
+    "proof": "#E4DAFA"
   },
   "interface": {
     "surface": "#FFFFFF",
-    "text": "#111827",
-    "border": "#64748B"
+    "text": "#252A3D",
+    "border": "#CBD5E1"
   }
 }

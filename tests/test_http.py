@@ -90,7 +90,7 @@ class HTTPTests(unittest.IsolatedAsyncioTestCase):
         status, colors = await exchange("GET", "/api/colors")
         self.assertEqual(status, 200)
         self.assertEqual(colors["typeColors"]["nat"], "#DBEAFE")
-        self.assertEqual(colors["categoryColors"]["proof"], "#EDE9FE")
+        self.assertEqual(colors["categoryColors"]["proof"], "#E4DAFA")
         status, _ = await exchange("GET", "/api/levels/missing")
         self.assertEqual(status, 404)
 

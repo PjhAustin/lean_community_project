@@ -1,6 +1,7 @@
 import type { Colors, ProofMethod } from "../models.js";
 import { element } from "./dom.js";
 import { categoryColor } from "../color-resolver.js";
+import type { DragPayload, PointerDragManager } from "./drag-manager.js";
 
 export const BLOCK_MIME = "application/x-lean-proof-block";
 export interface DragBlock { methodId: string; kind: "tactic" | "term"; arity: number }
@@ -13,51 +14,162 @@ export function readBlock(event: DragEvent): DragBlock | null {
   } catch { return null; }
 }
 
-export function aritySelect(label: string, value: number): HTMLSelectElement {
-  const select = element("select", "arity-select");
-  select.setAttribute("aria-label", `${label} 的空位数量`);
-  for (const count of [1, 2]) {
-    const option = element("option", "", `${count} 个空位`);
-    option.value = String(count);
-    select.append(option);
-  }
-  select.value = String(value);
-  return select;
+export function arityStepper(
+  label: string,
+  value: number,
+  onChange: (next: number) => void,
+  disabled = false,
+): HTMLElement {
+  const wrap = element("div", "arity-stepper");
+  wrap.setAttribute("role", "group");
+  wrap.setAttribute("aria-label", `${label} 的空位数量`);
+  wrap.dataset.arity = String(value);
+
+  const minus = element("button", "arity-btn", "−");
+  minus.type = "button";
+  minus.setAttribute("aria-label", `减少 ${label} 的空位`);
+  minus.disabled = disabled || value <= 1;
+
+  const display = element("span", "arity-value", `${value} 个空位`);
+  display.setAttribute("aria-live", "polite");
+
+  const plus = element("button", "arity-btn", "+");
+  plus.type = "button";
+  plus.setAttribute("aria-label", `增加 ${label} 的空位`);
+  plus.disabled = disabled || value >= 2;
+
+  minus.addEventListener("click", event => {
+    event.stopPropagation();
+    if (value > 1) onChange(value - 1);
+  });
+  plus.addEventListener("click", event => {
+    event.stopPropagation();
+    if (value < 2) onChange(value + 1);
+  });
+
+  wrap.append(minus, display, plus);
+  return wrap;
 }
 
-export function methodBook(methods: ProofMethod[], colors: Colors, draggable: boolean, explain = false): HTMLElement {
+export interface MethodBookOptions {
+  dragManager?: PointerDragManager;
+  hypotheses?: { name: string; type: string }[];
+  getSelected?: () => DragPayload | null;
+  onSelect?: (payload: DragPayload) => void;
+  onArityChange?: (methodId: string, arity: number) => void;
+}
+
+export function methodBook(
+  methods: ProofMethod[],
+  colors: Colors,
+  draggable: boolean,
+  explain = false,
+  options?: MethodBookOptions,
+): HTMLElement {
   const book = element("div", "method-book");
-  if (!methods.length) book.append(element("p", "", "本关未配置可用方法。"));
-  for (const method of methods) {
-    if (explain) {
+  if (!methods.length) {
+    book.append(element("p", "empty-hint", "本关未配置可用方法。"));
+    return book;
+  }
+
+  if (explain) {
+    for (const method of methods) {
       const button = element("button", "method-item method-code-button");
       button.dataset.methodId = method.id;
       button.type = "button";
-      button.append(element("code", "", method.label));
+      const header = element("span", "method-item-head");
+      header.append(element("code", "", method.label));
+      button.append(header);
       button.style.backgroundColor = categoryColor(method.kind === "term" ? "proof" : "operation", colors);
       button.setAttribute("aria-expanded", "false");
       const examples = element("div", "method-code-examples");
       examples.hidden = true;
       for (const code of method.codeExamples ?? []) {
-        const pre = element("pre"); pre.append(element("code", "", code)); examples.append(pre);
+        const pre = element("pre");
+        pre.append(element("code", "", code));
+        examples.append(pre);
       }
       if (!examples.childNodes.length) examples.append(element("p", "", "尚未配置代码写法。"));
-      button.addEventListener("click", () => { examples.hidden = !examples.hidden; button.setAttribute("aria-expanded", String(!examples.hidden)); });
+      button.addEventListener("click", () => {
+        examples.hidden = !examples.hidden;
+        button.setAttribute("aria-expanded", String(!examples.hidden));
+      });
       book.append(button, examples);
-      continue;
     }
-    const item = element("div", "method-item");
+    return book;
+  }
+
+  const arityMap = new Map<string, number>(
+    methods.filter(m => m.kind === "tactic").map(m => [m.id, 1]),
+  );
+
+  for (const method of methods) {
+    const bg = categoryColor(method.kind === "term" ? "proof" : "operation", colors);
+    const item = element("div", `method-item method-item-${method.kind}`);
     item.dataset.methodId = method.id;
-    item.draggable = draggable;
-    item.append(element("code", "", method.label));
-    const select = method.kind === "term" ? null : aritySelect(method.label, 1);
-    if (select) item.append(select);
-    item.style.backgroundColor = categoryColor(method.kind === "term" ? "proof" : "operation", colors);
-    item.addEventListener("dragstart", event => {
-      event.dataTransfer?.setData(BLOCK_MIME, JSON.stringify({methodId: method.id, kind: method.kind, arity: Number(select?.value ?? 1)}));
-      if (event.dataTransfer) event.dataTransfer.effectAllowed = "copy";
+    item.dataset.kind = method.kind;
+    item.tabIndex = draggable ? 0 : -1;
+    item.setAttribute("role", "button");
+    item.setAttribute("aria-pressed", "false");
+    item.style.backgroundColor = bg;
+
+    const mainRow = element("div", "method-item-row");
+    mainRow.append(element("code", "", method.label));
+
+    let stepperHost: HTMLElement | null = null;
+    const rebuildStepper = () => {
+      if (!stepperHost) return;
+      const currentArity = arityMap.get(method.id) ?? 1;
+      item.dataset.arity = String(currentArity);
+      const nextStepper = arityStepper(method.label, currentArity, next => {
+        arityMap.set(method.id, next);
+        rebuildStepper();
+        options?.onArityChange?.(method.id, next);
+      });
+      stepperHost.replaceChildren(nextStepper);
+    };
+
+    if (method.kind === "tactic") {
+      stepperHost = element("div", "method-stepper-host");
+      mainRow.append(stepperHost);
+      rebuildStepper();
+    }
+
+    item.append(mainRow);
+
+    const getPayload = (): DragPayload => ({
+      methodId: method.id,
+      kind: method.kind,
+      label: method.label,
+      arity: arityMap.get(method.id) ?? 1,
+      backgroundColor: bg,
     });
+
+    if (draggable && options?.dragManager) {
+      options.dragManager.attachSource(item, getPayload);
+    } else if (draggable) {
+      item.draggable = true;
+      item.addEventListener("dragstart", event => {
+        event.dataTransfer?.setData(BLOCK_MIME, JSON.stringify({
+          methodId: method.id,
+          kind: method.kind,
+          arity: arityMap.get(method.id) ?? 1,
+        }));
+        if (event.dataTransfer) event.dataTransfer.effectAllowed = "copy";
+      });
+    }
+
+    if (draggable) {
+      item.addEventListener("keydown", event => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          options?.onSelect?.(getPayload());
+        }
+      });
+    }
+
     book.append(item);
   }
+
   return book;
 }

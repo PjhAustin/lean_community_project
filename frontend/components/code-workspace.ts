@@ -6,74 +6,209 @@ import { element } from "./dom.js";
 import { liveTreeView } from "./live-tree.js";
 import { splitWorkspace } from "./split-workspace.js";
 
+function renderHighlightedCode(container: HTMLElement, source: string, errorLine: number | null): void {
+  const lines = source.length ? source.split("\n") : [""];
+  container.replaceChildren();
+  lines.forEach((raw, idx) => {
+    const lineNo = idx + 1;
+    const row = element("div", "code-hl-line");
+    if (errorLine === lineNo) row.classList.add("is-error-line");
+    const tokens = raw.split(/(\s+)/);
+    if (!raw.length) {
+      row.append(document.createTextNode("\u00A0"));
+    } else {
+      for (const tok of tokens) {
+        if (!tok) continue;
+        if (/^(apply|exact)$/.test(tok)) {
+          row.append(element("span", "tok-keyword", tok));
+        } else if (/^(h|hp)$/.test(tok)) {
+          row.append(element("span", "tok-term", tok));
+        } else {
+          row.append(document.createTextNode(tok));
+        }
+      }
+    }
+    container.append(row);
+  });
+}
+
+function renderGutter(gutter: HTMLElement, source: string, errorLine: number | null): void {
+  const count = Math.max(1, source.split("\n").length);
+  gutter.replaceChildren();
+  for (let i = 1; i <= count; i++) {
+    const num = element("div", "code-gutter-line", String(i));
+    if (errorLine === i) num.classList.add("is-error-line");
+    gutter.append(num);
+  }
+}
+
 export function codeWorkspace(level: Level, colors: Colors, onNavigate?: (id: string) => void): HTMLElement {
   const root = element("section", "code-workspace");
   const exercise = level.code!;
   const proof = exercise.referenceLevelId ? getProof(exercise.referenceLevelId) : undefined;
   if (!proof) {
-    root.append(element("p", "", "请先在本次游玩中完成第二关，构建并验证证明树。刷新后需要重新完成。"));
+    const empty = element("div", "empty-state-card");
+    empty.append(
+      element("h2", "", "尚未完成第二关"),
+      element("p", "", "请先在本次游玩中完成第二关，构建并验证证明树。刷新后需要重新完成。"),
+    );
     const back = element("button", "check-button", "前往第二关");
+    back.type = "button";
     back.addEventListener("click", () => { if (exercise.referenceLevelId) onNavigate?.(exercise.referenceLevelId); });
-    root.append(back);
+    empty.append(back);
+    root.append(empty);
     return root;
   }
+
   const treePane = element("section", "reference-tree-pane");
   treePane.setAttribute("aria-label", "第二关证明树，只读");
   const codePane = element("section", "code-input-pane");
   codePane.setAttribute("aria-label", "证明代码输入区");
   const infoPane = element("section", "lean-info-pane");
   infoPane.setAttribute("aria-label", "Lean Info");
+
   treePane.append(element("h2", "pane-title", "第二关证明树 · 只读"));
   codePane.append(element("h2", "pane-title", "证明代码"));
   infoPane.append(element("h2", "pane-title", "Lean Info"));
+
   const treeBody = element("div", "pane-body", "正在验证引用树…");
   const codeBody = element("div", "pane-body");
   const infoBody = element("div", "pane-body");
-  treePane.append(treeBody); codePane.append(codeBody); infoPane.append(infoBody);
+  treePane.append(treeBody);
+  codePane.append(codeBody);
+  infoPane.append(infoBody);
+
   const stamp = element("p", "info-stamp", "正在读取 Lean 初始状态…");
   const info = element("div", "lean-info-content");
   info.setAttribute("aria-live", "polite");
   infoBody.append(stamp, info);
+
   const declaration = element("pre", "code-declaration");
   const label = element("label", "proof-code-label", "受控证明代码（仅填写 by 后的内容）");
   label.htmlFor = "proof-code";
+
+  // Code editor shell with line numbers + syntax highlight backdrop
+  const editorShell = element("div", "code-editor-shell");
+  const gutter = element("div", "code-editor-gutter");
+  gutter.setAttribute("aria-hidden", "true");
+  const editorStage = element("div", "code-editor-stage");
+  const highlightLayer = element("div", "code-editor-highlight");
+  highlightLayer.setAttribute("aria-hidden", "true");
   const editor = element("textarea", "proof-code");
-  editor.id = "proof-code"; editor.value = exercise.starterCode; editor.maxLength = 10000; editor.spellcheck = false;
+  editor.id = "proof-code";
+  editor.value = exercise.starterCode;
+  editor.maxLength = 10000;
+  editor.spellcheck = false;
+  editor.placeholder = "例如：\napply h\nexact hp";
+  editorStage.append(highlightLayer, editor);
+  editorShell.append(gutter, editorStage);
+
+  let currentErrorLine: number | null = null;
+  const syncEditorOverlay = () => {
+    renderGutter(gutter, editor.value, currentErrorLine);
+    renderHighlightedCode(highlightLayer, editor.value, currentErrorLine);
+    highlightLayer.scrollTop = editor.scrollTop;
+    highlightLayer.scrollLeft = editor.scrollLeft;
+    gutter.scrollTop = editor.scrollTop;
+  };
+  syncEditorOverlay();
+
+  editor.addEventListener("scroll", () => {
+    highlightLayer.scrollTop = editor.scrollTop;
+    highlightLayer.scrollLeft = editor.scrollLeft;
+    gutter.scrollTop = editor.scrollTop;
+  });
+
+  const actionRow = element("div", "code-actions-row");
   const submit = element("button", "check-button", "提交检查");
-  submit.type = "button"; submit.disabled = true;
-  const feedback = element("p", "code-feedback", "代码区初始为空。可点击方法册查看代码写法。");
+  submit.type = "button";
+  submit.disabled = true;
+  const shortcutHint = element("span", "shortcut-hint", "⌘/Ctrl + Enter 提交");
+  actionRow.append(submit, shortcutHint);
+
+  const feedback = element("p", "code-feedback", "代码区初始为空。可点击左侧方法册查看代码写法。");
   feedback.setAttribute("role", "status");
-  codeBody.append(declaration, label, editor, submit, feedback);
+  codeBody.append(declaration, label, editorShell, actionRow, feedback);
+
   root.append(element("p", "workspace-prompt", exercise.prompt), splitWorkspace([treePane, codePane, infoPane]));
+
   const showInfo = (state: CodeInfo) => {
     info.replaceChildren();
-    info.append(element("p", "", state.complete ? "所有目标已解决，Lean 最终检查通过。" : `${state.goals.length} 个待证明目标`));
-    for (const goal of state.goals) info.append(element("pre", "info-goal", `${goal.context}\n⊢ ${goal.expression}`));
-    if (state.errorLine !== null) info.append(element("p", "", `第 ${state.errorLine} 行`));
-    for (const message of state.diagnostics) info.append(element("pre", "info-diagnostic", `${message.severity}\n${message.data}`));
+    const summary = element(
+      "p",
+      `info-summary ${state.complete ? "is-success" : state.ok ? "is-open" : "is-error"}`,
+      state.complete ? "所有目标已解决，Lean 最终检查通过。" : `${state.goals.length} 个待证明目标`,
+    );
+    info.append(summary);
+    for (const goal of state.goals) {
+      info.append(element("pre", "info-goal", `${goal.context}\n⊢ ${goal.expression}`));
+    }
+    if (state.errorLine !== null) {
+      info.append(element("p", "info-error-line-badge", `错误位置：第 ${state.errorLine} 行`));
+    }
+    for (const message of state.diagnostics) {
+      info.append(element("pre", "info-diagnostic", `${message.severity}\n${message.data}`));
+    }
   };
-  editor.addEventListener("input", () => { stamp.textContent = "代码已修改，尚未检查；下方为上次验证状态。"; });
-  submit.addEventListener("click", async () => {
-    submit.disabled = true; editor.readOnly = true;
+
+  editor.addEventListener("input", () => {
+    currentErrorLine = null;
+    syncEditorOverlay();
+    stamp.textContent = "代码已修改，尚未检查；下方为上次验证状态。";
+  });
+
+  const runCheck = async () => {
+    if (submit.disabled) return;
+    submit.disabled = true;
+    editor.readOnly = true;
     feedback.textContent = "Lean 正在检查…";
     stamp.textContent = "正在验证当前提交…";
     try {
       const state = await submitControlledCode(level.id, editor.value, proof);
+      currentErrorLine = state.errorLine;
+      syncEditorOverlay();
       showInfo(state);
       stamp.textContent = "当前提交的 Lean 返回信息";
-      feedback.textContent = state.complete ? "Lean 证明检查通过。" : state.ok ? "Lean 已执行，仍有待证明目标。" : "Lean 检查未通过。";
+      feedback.textContent = state.complete
+        ? "Lean 证明检查通过。"
+        : state.ok
+          ? "Lean 已执行，仍有待证明目标。"
+          : "Lean 检查未通过。";
     } catch (error) {
-      const detail = error instanceof ApiError && ["INVALID_PROOF_CODE", "REFERENCE_TREE_REQUIRED"].includes(error.code) ? error.detail : errorText(error);
+      const detail = error instanceof ApiError && ["INVALID_PROOF_CODE", "REFERENCE_TREE_REQUIRED"].includes(error.code)
+        ? error.detail
+        : errorText(error);
+      const match = /第 (\d+) 行/.exec(detail);
+      currentErrorLine = match ? Number(match[1]) : null;
+      syncEditorOverlay();
       feedback.textContent = detail;
       stamp.textContent = "本次未获得新的 Lean 结果；下方保留上次验证状态。";
-    } finally { submit.disabled = false; editor.readOnly = false; }
+    } finally {
+      submit.disabled = false;
+      editor.readOnly = false;
+    }
+  };
+
+  submit.addEventListener("click", () => void runCheck());
+  editor.addEventListener("keydown", event => {
+    if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+      event.preventDefault();
+      void runCheck();
+    }
   });
+
   void (async () => {
     try {
       const reference = await getReferenceTree(level.id, proof);
-      treeBody.replaceChildren(liveTreeView(reference.level, colors, {referenceState: reference.state}));
+      treeBody.replaceChildren(liveTreeView(reference.level, colors, { referenceState: reference.state }));
       declaration.textContent = reference.initial.source.split("\n").find(line => line.startsWith("example ")) ?? "";
-      showInfo({ok: true, complete: false, goals: reference.initial.nodes.filter(node => node.open), diagnostics: [], errorLine: null});
+      showInfo({
+        ok: true,
+        complete: false,
+        goals: reference.initial.nodes.filter(node => node.open),
+        diagnostics: [],
+        errorLine: null,
+      });
       stamp.textContent = "Lean 初始证明状态";
       submit.disabled = false;
     } catch (error) {
@@ -81,5 +216,6 @@ export function codeWorkspace(level: Level, colors: Colors, onNavigate?: (id: st
       stamp.textContent = "引用树验证失败，暂不能提交代码。";
     }
   })();
+
   return root;
 }

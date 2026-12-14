@@ -39,6 +39,16 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Lean Logic Adapter", lifespan=lifespan, docs_url=None, redoc_url=None)
+
+
+@app.middleware("http")
+async def disable_frontend_cache(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path == "/" or request.url.path.startswith(("/assets/", "/styles/")):
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    return response
+
+
 app.mount("/assets", StaticFiles(directory=ROOT / "frontend" / "dist", check_dir=False), name="assets")
 app.mount("/styles", StaticFiles(directory=ROOT / "frontend" / "styles"), name="styles")
 

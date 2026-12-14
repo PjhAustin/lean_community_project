@@ -1,4 +1,4 @@
-import type { Level, Colors } from "../models.js";
+import type { Atlas, Level, Colors } from "../models.js";
 import { installMethod, checkProofCode } from "../api.js";
 import { errorText } from "../presentation.js";
 import { element } from "./dom.js";
@@ -12,8 +12,19 @@ function feedback(): HTMLParagraphElement {
   return p;
 }
 
-export function treeExerciseView(level: Level, colors: Colors, onNavigate?: (id: string) => void): HTMLElement {
-  if (level.tree?.engine === "lean") return liveTreeView(level, colors, {onNavigate});
+export function treeExerciseView(
+  level: Level,
+  colors: Colors,
+  onNavigate?: (id: string) => void,
+  options?: { atlas?: Atlas; onRegisterReset?: (fn: () => void) => void },
+): HTMLElement {
+  if (level.tree?.engine === "lean") {
+    return liveTreeView(level, colors, {
+      atlas: options?.atlas,
+      onNavigate,
+      onRegisterReset: options?.onRegisterReset,
+    });
+  }
   const root = element("section", "tree-exercise");
   const exercise = level.tree;
   if (!exercise) {

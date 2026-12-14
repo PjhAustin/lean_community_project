@@ -19,9 +19,17 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   await page.getByRole('button', { name: '进入关卡', exact: true }).click();
   const item = id => page.locator(`.method-item[data-method-id="${id}"]`);
   const method = id => page.locator(`.proof-method[data-method-for="${id}"]`);
+  const pointerDrag = async (source, dest) => {
+   const s = await source.boundingBox();
+   const d = await dest.boundingBox();
+   await page.mouse.move(s.x + s.width / 2, s.y + s.height / 2);
+   await page.mouse.down();
+   await page.mouse.move(d.x + d.width / 2, d.y + d.height / 2, { steps: 10 });
+   await page.mouse.up();
+  };
   const install = async (id, tactic, term) => {
-   await item(tactic).dragTo(page.locator(`.proof-link[data-line-for="${id}"]`));
-   await item(term).dragTo(method(id).locator('.method-slot').first());
+   await pointerDrag(item(tactic), page.locator(`.proof-link[data-line-for="${id}"]`));
+   await pointerDrag(item(term), method(id).locator('.method-slot').first());
   };
   await install('root', 'apply', 'h');
   await page.locator('[data-target-id="goal_1"]').waitFor();

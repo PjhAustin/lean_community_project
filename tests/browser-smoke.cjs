@@ -30,7 +30,7 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   assert.equal(await atlas.locator('.atlas-group').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(226, 232, 240)');
   await atlas.getByRole('button', { name: 'Type', exact: true }).click();
   assert.deepEqual(await atlas.locator('.atlas-entry').allTextContents(), ['Nat', 'Prop']);
-  assert.deepEqual(await atlas.locator('.atlas-entry').evaluateAll(items => items.map(el => getComputedStyle(el).backgroundColor)), ['rgb(219, 234, 254)', 'rgb(254, 243, 199)']);
+  assert.deepEqual(await atlas.locator('.atlas-entry').evaluateAll(items => items.map(el => getComputedStyle(el).backgroundColor)), ['rgb(219, 234, 254)', 'rgb(253, 231, 174)']);
   await page.screenshot({ path: output + '/tutorial.png', fullPage: true });
   await atlas.getByRole('button', { name: '收起图鉴册' }).click();
   assert.equal(await atlas.locator('.atlas-content').isVisible(), false);
@@ -79,6 +79,6 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
    assert.equal(await page.locator('.proof-goal, textarea').count(), 0);
   }
   assert.deepEqual(errors, []);
-  console.log('Passed: tutorial without check requests; atlas colors/collapse; mobile; drag submission; controlled-code form; explicit unavailable executor; empty framework states. Screenshots: ' + output);
+  console.log('Passed: pure Markdown without check requests; atlas colors/collapse; mobile; drag submission; controlled-code form; explicit unavailable executor; empty framework states. Screenshots: ' + output);
  } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
