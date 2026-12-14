@@ -55,6 +55,11 @@ def load_levels(directory: Path) -> dict[str, Level]:
             if level.kind == "tree" and exercise.engine == "lean":
                 if exercise.goalVisualTypeKey is None:
                     raise ValueError("Live tree requires a visual goal color reference")
+                tactics = {m.id for m in methods if m.kind == "tactic"}
+                terms = {m.id for m in methods if m.kind == "term"}
+                for rule in exercise.explanations:
+                    if rule.methodId not in tactics or not terms.issuperset(rule.arguments):
+                        raise ValueError(f"Unknown method or term in {level.id} explanation")
                 names = {b.name for c in level.contexts if c.id == exercise.contextId for b in c.bindings}
                 for method in methods:
                     if method.kind == "tactic" and (method.operation is None or method.expression is not None):

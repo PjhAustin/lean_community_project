@@ -23,6 +23,19 @@ def exercise_level(kind):
 
 
 class KindValidationTests(unittest.TestCase):
+    def test_explanation_references_registered_methods(self):
+        data = json.loads((Path(__file__).resolve().parents[1] / "levels/level_02.json").read_text())
+        tree = data["tree"]
+        tree.pop("nextLevelId")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "level.json"
+            for invalid in ({"methodId": "hp"}, {"arguments": ["missing"]}):
+                rule = tree["explanations"][0]
+                path.write_text(json.dumps({**data, "tree": {**tree, "explanations": [{**rule, **invalid}]}}))
+                with self.assertRaisesRegex(ValueError, "Unknown method or term"):
+                    load_levels(Path(directory))
+
+
     def test_all_kinds_and_mismatched_configuration(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "level.json"

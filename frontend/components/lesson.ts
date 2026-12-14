@@ -8,6 +8,7 @@ import { tutorialView } from "./tutorial.js";
 export interface LessonViewOptions {
   atlas?: Atlas;
   onNavigate?: (id: string) => void;
+  signal?: AbortSignal;
   onRegisterReset?: (fn: () => void) => void;
 }
 
@@ -34,6 +35,7 @@ export function lessonView(
     main.classList.add("tree-lesson-v2");
     main.append(treeExerciseView(level, colors, navigate, {
       atlas: options?.atlas,
+      signal: options?.signal,
       onRegisterReset: options?.onRegisterReset,
     }));
   } else {

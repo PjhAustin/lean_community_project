@@ -19,7 +19,17 @@ export interface ProofMethod {
   operation: "apply" | "exact" | null; expression: string | null;
   codeExamples: string[];
 }
+export interface TreeExplanation {
+  methodId: string;
+  arguments: string[];
+  goal: string;
+  text: string;
+}
+
 export interface TreeExercise {
+  hints?: string[];
+  explanations?: TreeExplanation[];
+  nextLabel?: string | null;
   prompt: string;
   contextId: string;
   rootGoal: { id: string; expression: string };

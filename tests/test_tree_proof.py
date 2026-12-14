@@ -35,6 +35,7 @@ class RealTreeTests(unittest.TestCase):
 
     def test_both_proof_paths_and_apply_two_slots(self):
         paths = [[step("exact", ["h", "hp"])], [step("apply", ["h", "hp"])],
+                 [step("apply", ["h"]), step("apply", ["hp"], "goal_1")],
                  [step("apply", ["h"]), step("exact", ["hp"], "goal_1")]]
         for steps in paths:
             with self.subTest(steps=steps), patch.object(self.lean, "run_command", wraps=self.lean.run_command) as final_check:
