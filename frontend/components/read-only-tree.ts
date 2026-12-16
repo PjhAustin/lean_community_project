@@ -8,7 +8,8 @@ export function buildReadOnlyTree(level: Level, colors: Colors, state: TreeState
   const root = element("section", "tree-exercise live-tree read-only-tree");
   const context = element("pre", "proof-context", state.nodes[0]?.context ?? "");
   const board = element("div", "proof-board live-proof-board");
-  board.setAttribute("aria-label", "从左到右的证明树");
+  board.setAttribute("aria-label", "从左到右的只读证明树，可横向滚动");
+  board.tabIndex = 0;
 
   const build = (id: string): HTMLElement => {
     const node = state.nodes.find(item => item.id === id)!;

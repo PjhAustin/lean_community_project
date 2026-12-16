@@ -1,3 +1,5 @@
+import { bookSidebar } from "./atlas.js";
+import { icon } from "./graphics.js";
 import type { Atlas, Colors, Level, ProofMethod, ProofStep, TreeState } from "../models.js";
 import { applyTreeStep, getTreeState } from "../api.js";
 import { errorText } from "../presentation.js";
@@ -61,11 +63,8 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
   let selectedCanvasNode: { targetId: string; slotIndex?: number } | null = null;
   let pendingUpstream: PendingUpstreamAction | null = null;
   let linkedHoverTarget: string | null = null;
-  let newlyCreatedGoalId: string | null = null;
   const hintsList = exercise.hints ?? [];
   let revealedHints = 0;
-  let activeLeftBook: "图鉴册" | "方法册" = "方法册";
-  let leftCollapsed = false;
   let activeDrawer: "hints" | "info" | null = null;
   let initialState: TreeState | null = null;
   let guide: ReturnType<typeof proofGuide> | undefined;
@@ -75,95 +74,10 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
 
   const current = (): TreeState => history.current().state;
 
-  // Root shell matches the clean 2-column atlas-shell structure in the reference screenshot
   const shell = element("div", "atlas-shell tree-exercise live-tree");
-  shell.dataset.collapsed = "false";
-
-  // LEFT SIDEBAR: 图鉴册 | 方法册
-  const sidebar = element("aside", "atlas-sidebar");
-  sidebar.setAttribute("aria-label", "图鉴册与方法册");
-  const sidebarContent = element("div", "atlas-content");
-  sidebarContent.id = "atlas-content";
-
-  const bookTabs = element("div", "book-tabs");
-  const bookTabBtns: HTMLButtonElement[] = [];
-  for (const name of ["图鉴册", "方法册"] as const) {
-    const btn = element("button", "book-tab", name);
-    btn.type = "button";
-    btn.addEventListener("click", () => {
-      activeLeftBook = name;
-      updateLeftSidebar();
-    });
-    bookTabBtns.push(btn);
-    bookTabs.append(btn);
-  }
-
-  const sidebarHeading = element("h2", "atlas-heading", "方法册");
-  const atlasPages = element("div", "atlas-pages");
   const methodBookHost = element("div", "method-book-host");
+  const sidebar = bookSidebar(shell, options?.atlas, colors, methodBookHost, true);
 
-  const renderAtlasGroups = () => {
-    atlasPages.replaceChildren();
-    if (!options?.atlas) {
-      atlasPages.append(element("p", "empty-hint", "图鉴暂不可用。"));
-      return;
-    }
-    for (const group of options.atlas.groups) {
-      const btn = element("button", "atlas-group", group.label);
-      btn.style.backgroundColor = typeColor(group.visualTypeKey, colors);
-      btn.type = "button";
-      btn.addEventListener("click", () => {
-        const back = element("button", "text-button atlas-back", "返回一级");
-        back.type = "button";
-        back.addEventListener("click", () => {
-          renderAtlasGroups();
-          atlasPages.querySelector("button")?.focus();
-        });
-        const title = element("h3", "atlas-group-title", group.label);
-        title.tabIndex = -1;
-        const list = element("ul", "atlas-entries");
-        for (const entry of group.entries) {
-          const item = element("li", "atlas-entry");
-          item.style.backgroundColor = typeColor(entry.visualTypeKey, colors);
-          item.append(element("code", "", entry.label));
-          list.append(item);
-        }
-        atlasPages.replaceChildren(back, title, list);
-        title.focus();
-      });
-      atlasPages.append(btn);
-    }
-  };
-  renderAtlasGroups();
-
-  const leftToggle = element("button", "atlas-toggle", "‹");
-  leftToggle.type = "button";
-  leftToggle.setAttribute("aria-expanded", "true");
-  leftToggle.setAttribute("aria-controls", sidebarContent.id);
-  leftToggle.addEventListener("click", () => {
-    leftCollapsed = !leftCollapsed;
-    updateLeftSidebar();
-  });
-
-  sidebarContent.append(bookTabs, sidebarHeading, atlasPages, methodBookHost);
-  sidebar.append(sidebarContent, leftToggle);
-
-  const updateLeftSidebar = () => {
-    shell.dataset.collapsed = String(leftCollapsed);
-    sidebarContent.hidden = leftCollapsed;
-    leftToggle.textContent = leftCollapsed ? "›" : "‹";
-    leftToggle.setAttribute("aria-expanded", String(!leftCollapsed));
-    sidebarHeading.textContent = activeLeftBook;
-    atlasPages.hidden = activeLeftBook !== "图鉴册";
-    methodBookHost.hidden = activeLeftBook !== "方法册";
-    bookTabBtns.forEach(btn => btn.setAttribute("aria-pressed", String(btn.textContent === activeLeftBook)));
-    const label = `${leftCollapsed ? "展开" : "收起"}${activeLeftBook}`;
-    leftToggle.setAttribute("aria-label", label);
-    leftToggle.title = label;
-  };
-  updateLeftSidebar();
-
-  // RIGHT MAIN STAGE: Clean, airy white layout matching the screenshot
   const mainStage = element("div", "lesson tree-main-stage");
 
   const titleEl = element("h1", "exercise-title", level.title);
@@ -202,12 +116,14 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
 
   const controlsRight = element("div", "tree-controls-right");
   const undoBtn = element("button", "subtle-btn", "撤销");
+  undoBtn.prepend(icon("undo"));
   undoBtn.type = "button";
   undoBtn.title = "撤销 (⌘/Ctrl+Z)";
   undoBtn.disabled = true;
   undoBtn.addEventListener("click", () => performUndo());
 
   const redoBtn = element("button", "subtle-btn", "重做");
+  redoBtn.prepend(icon("redo"));
   redoBtn.type = "button";
   redoBtn.title = "重做 (⌘/Ctrl+Shift+Z)";
   redoBtn.disabled = true;
@@ -226,6 +142,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
   zoomInBtn.addEventListener("click", () => zoomBy(0.12));
 
   const fitBtn = element("button", "subtle-btn", "适配画布");
+  fitBtn.prepend(icon("fit"));
   fitBtn.type = "button";
   fitBtn.addEventListener("click", () => fitCanvas());
 
@@ -236,6 +153,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
   ];
   for (const spec of drawerSpecs) {
     const btn = element("button", "subtle-btn drawer-toggle-btn", spec.label);
+    btn.prepend(icon(spec.key));
     btn.type = "button";
     btn.setAttribute("aria-pressed", "false");
     btn.addEventListener("click", () => {
@@ -282,7 +200,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
   shell.append(sidebar, mainStage);
 
   const { fitCanvas, scrollGoalIntoViewIfNeeded, zoomBy } = setupProofCanvas(
-    canvasViewport, canvasTransform, board, zoomLabel, () => dragManager.isDragging(),
+    canvasViewport, canvasTransform, board, zoomLabel, () => dragManager.isDragging(), options?.signal,
   );
 
   // Drag Manager
@@ -478,6 +396,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
     if (!method || method.kind !== "tactic") return;
     withUpstreamGuard(targetId, `替换为 ${method.label}`, () => {
       commitDraftEdit(targetId, { methodId, slots: Array.from({ length: arity }, () => null) });
+      scrollGoalIntoViewIfNeeded(targetId);
     });
   };
 
@@ -559,21 +478,17 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
       if (state.ok) {
         drafts.delete(targetId);
         history.replaceCurrent(state, drafts);
+        const gid = state.nodes.find(n => !prevNodeIds.has(n.id))?.id;
         if (state.complete) {
           rememberProof(level.id, state.steps);
           feedbackMessage.textContent = "Lean 证明检查通过，所有目标已解决。";
         } else {
-          const created = state.nodes.find(n => !prevNodeIds.has(n.id));
-          newlyCreatedGoalId = created?.id ?? null;
           feedbackMessage.textContent = "Lean 已应用方法，请继续处理右侧目标。";
         }
         const advanceGuide = guide?.waitingForH && step.targetId === exercise.rootGoal.id && step.methodId === "apply" && step.arguments.length === 1 && step.arguments[0] === "h";
-        render();
+        render(gid);
         if (advanceGuide) guide?.completeVerification();
-        if (newlyCreatedGoalId) {
-          const gid = newlyCreatedGoalId;
-          requestAnimationFrame(() => scrollGoalIntoViewIfNeeded(gid));
-        }
+        if (gid) requestAnimationFrame(() => scrollGoalIntoViewIfNeeded(gid));
       } else {
         errorTargetId = targetId;
         lastErrorRaw = state.diagnostics.map(item => item.data).join("\n");
@@ -615,13 +530,13 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
   };
 
   const performUndo = () => {
-    if (busy) return;
+    if (busy || guide?.active) return;
     const snap = history.undo();
     if (snap) restoreSnapshot(snap);
   };
 
   const performRedo = () => {
-    if (busy) return;
+    if (busy || guide?.active) return;
     const snap = history.redo();
     if (!snap) return;
     restoreSnapshot(snap);
@@ -635,7 +550,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
   };
 
   const performReset = () => {
-    if (!initialState) return;
+    if (guide?.active || !initialState) return;
     requestSeq++;
     busy = false;
     checkingTargetId = null;
@@ -647,7 +562,6 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
     upstreamBar.hidden = true;
     selectedBlock = null;
     selectedCanvasNode = null;
-    newlyCreatedGoalId = null;
     drafts = new Map();
     forgetProof(level.id);
     history.reset(initialState);
@@ -765,16 +679,21 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
       }
       drawerHost.replaceChildren(head, body);
     } else if (activeDrawer === "info") {
-      const exp = explainProofState(state, drafts, methods, lastErrorRaw, exercise.explanations);
       const wrap = element("div", "lean-info-panel-body");
-      const explainBox = element("div", `explain-box explain-${exp.tone}`);
-      explainBox.append(element("strong", "explain-title", exp.title), element("p", "explain-body", exp.body));
-      wrap.append(explainBox);
+      // Keep the completed commands on the tree only, including when Info was already open.
+      if (!state.complete) {
+        const exp = explainProofState(state, drafts, methods, lastErrorRaw, exercise.explanations);
+        const explainBox = element("div", `explain-box explain-${exp.tone}`);
+        explainBox.append(element("strong", "explain-title", exp.title), element("p", "explain-body", exp.body));
+        wrap.append(explainBox);
+      }
       const openGoals = state.nodes.filter(n => n.open);
       if (openGoals.length) {
         for (const goal of openGoals) wrap.append(element("pre", "info-goal", `${goal.context}\n⊢ ${goal.expression}`));
       } else if (state.complete) {
-        wrap.append(element("p", "goals-solved-badge", "✓ 无剩余目标（Goals accomplished）"));
+        const solved = element("p", "goals-solved-badge", "无剩余目标（Goals accomplished）");
+        solved.prepend(icon("check"));
+        wrap.append(solved);
       }
       drawerHost.replaceChildren(element("h3", "drawer-title", "Lean Info"), wrap);
     }
@@ -791,13 +710,14 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
     const usedMethods = [...new Set(state.steps.map(s => methods.get(s.methodId)?.label ?? s.methodId))];
 
     const head = element("div", "completion-head");
-    const icon = element("span", "completion-icon", "✓");
+    const mark = element("span", "completion-icon");
+    mark.append(icon("check"));
     const textWrap = element("div", "");
     textWrap.append(
       element("h3", "completion-title", "证明完成！Lean 最终验证通过"),
       element("p", "completion-sub", `本次使用了 ${usedMethods.join("、")}（共 ${state.steps.length} 步）`),
     );
-    head.append(icon, textWrap);
+    head.append(mark, textWrap);
 
     const actions = element("div", "completion-actions");
     const retryChallenge = element("button", "toolbar-btn", "重新挑战");
@@ -817,7 +737,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
   };
 
   // Main Tree Render
-  const render = () => {
+  const render = (newlyCreatedGoalId?: string) => {
     board.replaceChildren();
     board.setAttribute("aria-busy", String(busy));
     undoBtn.disabled = !history.canUndo() || busy;
@@ -915,6 +835,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
         });
         controls.append(removeBtn);
 
+        if (locked) top.prepend(icon("lock"));
         top.append(controls);
         installed.append(top);
 
@@ -1028,6 +949,11 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
         methodBook(exercise.methods, colors, true, false, {
           dragManager,
           getSelected: () => selectedBlock,
+          onArityChange: (id, arity) => {
+            if (selectedBlock?.methodId !== id) return;
+            selectedBlock.arity = arity;
+            renderSelectionHighlights();
+          },
           onSelect: payload => {
             if (busy || guide?.active) return;
             if (selectedBlock && selectedBlock.methodId === payload.methodId) clearSelection();
@@ -1041,6 +967,9 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
       feedbackMessage.textContent = "将方法拖到目标右侧的线路上，再填入证明项。";
       render();
       if (exercise.guide?.length && !guide) {
+        // The required source must be reachable even if the book changed during the request.
+        sidebar.querySelector<HTMLButtonElement>('[aria-expanded="false"].atlas-toggle')?.click();
+        sidebar.querySelector<HTMLButtonElement>('.book-tab:last-child[aria-pressed="false"]')?.click();
         guide = proofGuide(exercise.guide, focus => {
           if (focus === "none") return [];
           if (focus === "apply") return [
@@ -1070,6 +999,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
           selectedCanvasNode = null;
           clearSelection();
           render();
+          methodBookHost.querySelector<HTMLElement>(".method-item")?.focus({preventScroll: true});
         });
       }
     } catch (error) {

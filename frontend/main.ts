@@ -1,3 +1,4 @@
+import { brandMark, icon } from "./components/graphics.js";
 import { getAtlas, getCatalog, getColors, getLevel, getLessonContent } from "./api.js";
 import { applyInterfaceColors } from "./color-resolver.js";
 import { element } from "./components/dom.js";
@@ -30,17 +31,21 @@ async function start(root: HTMLElement): Promise<void> {
       activeLesson = undefined;
       const header = element("header", "site-header");
       const left = element("div", "header-left");
-      left.append(element("div", "brand", "Lean Logic"));
+      const brand = element("div", "brand", "Lean Logic");
+      brand.prepend(brandMark());
+      left.append(brand);
 
       const right = element("div", "header-right");
       if (meta.onReset) {
         const resetBtn = element("button", "text-button header-reset-link", "重置");
+        resetBtn.prepend(icon("reset"));
         resetBtn.type = "button";
         resetBtn.addEventListener("click", meta.onReset);
         right.append(resetBtn);
       }
       if (meta.onBack && meta.backLabel) {
         const backBtn = element("button", "text-button", meta.backLabel);
+        backBtn.prepend(icon("back"));
         backBtn.type = "button";
         backBtn.addEventListener("click", meta.onBack);
         right.append(backBtn);

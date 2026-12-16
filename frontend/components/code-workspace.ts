@@ -1,3 +1,4 @@
+import { icon } from "./graphics.js";
 import type { Level, Colors, CodeInfo } from "../models.js";
 import { ApiError, getReferenceTree, submitControlledCode } from "../api.js";
 import { getProof } from "../proof-memory.js";
@@ -72,6 +73,10 @@ export function codeWorkspace(level: Level, colors: Colors, onNavigate?: (id: st
   codePane.append(element("h2", "pane-title", "证明代码"));
   infoPane.append(element("h2", "pane-title", "Lean Info"));
 
+  treePane.firstElementChild!.prepend(icon("tree"));
+  codePane.firstElementChild!.prepend(icon("edit"));
+  infoPane.firstElementChild!.prepend(icon("info"));
+
   const treeBody = element("div", "pane-body", "正在验证引用树…");
   const codeBody = element("div", "pane-body");
   const infoBody = element("div", "pane-body");
@@ -97,7 +102,9 @@ export function codeWorkspace(level: Level, colors: Colors, onNavigate?: (id: st
   highlightLayer.setAttribute("aria-hidden", "true");
   const editor = element("textarea", "proof-code");
   editor.id = "proof-code";
-  editor.value = exercise.starterCode;
+  editor.value = "";
+  editor.readOnly = true;
+  editor.wrap = "off";
   editor.maxLength = 10000;
   editor.spellcheck = false;
   editor.placeholder = "请填写 by 后的证明步骤，每行一步";
@@ -109,17 +116,19 @@ export function codeWorkspace(level: Level, colors: Colors, onNavigate?: (id: st
   const syncEditorOverlay = () => {
     renderGutter(gutter, editor.value, currentErrorLine);
     renderHighlightedCode(highlightLayer, editor.value, currentErrorLine, terms);
-    highlightLayer.scrollTop = editor.scrollTop;
+    syncScroll();
+  };
+
+  // Width changes can clamp the textarea offset independently of its highlight layer.
+  const syncScroll = () => {
     highlightLayer.scrollLeft = editor.scrollLeft;
-    gutter.scrollTop = editor.scrollTop;
+    highlightLayer.scrollTop = gutter.scrollTop = editor.scrollTop;
   };
   syncEditorOverlay();
-
-  editor.addEventListener("scroll", () => {
-    highlightLayer.scrollTop = editor.scrollTop;
-    highlightLayer.scrollLeft = editor.scrollLeft;
-    gutter.scrollTop = editor.scrollTop;
-  });
+  const editorResize = new ResizeObserver(syncScroll);
+  editorResize.observe(editor);
+  signal?.addEventListener("abort", () => editorResize.disconnect(), {once: true});
+  editor.addEventListener("scroll", syncScroll);
 
   const actionRow = element("div", "code-actions-row");
   const submit = element("button", "check-button", "提交检查");
@@ -160,7 +169,7 @@ export function codeWorkspace(level: Level, colors: Colors, onNavigate?: (id: st
   });
 
   const runCheck = async () => {
-    if (submit.disabled) return;
+    if (submit.disabled || document.body.classList.contains("has-proof-guide")) return;
     submit.disabled = true;
     editor.readOnly = true;
     feedback.textContent = "Lean 正在检查…";
@@ -184,6 +193,10 @@ export function codeWorkspace(level: Level, colors: Colors, onNavigate?: (id: st
       currentErrorLine = match ? Number(match[1]) : null;
       syncEditorOverlay();
       feedback.textContent = detail;
+      const errorMessage = element("pre", "info-diagnostic", detail);
+      info.querySelector(".submission-error")?.remove();
+      errorMessage.classList.add("submission-error");
+      info.prepend(errorMessage);
       stamp.textContent = "本次未获得新的 Lean 结果；下方保留上次验证状态。";
     } finally {
       submit.disabled = false;
@@ -213,6 +226,7 @@ export function codeWorkspace(level: Level, colors: Colors, onNavigate?: (id: st
         errorLine: null,
       });
       stamp.textContent = "Lean 初始证明状态";
+      editor.readOnly = false;
       submit.disabled = false;
       if (level.id === "level_02_1") {
         codeGuide(root, editorShell, reference.state.steps, reference.level.tree!.methods, signal);

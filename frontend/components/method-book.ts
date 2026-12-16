@@ -1,3 +1,4 @@
+import { icon } from "./graphics.js";
 import type { Colors, ProofMethod } from "../models.js";
 import { element } from "./dom.js";
 import { categoryColor } from "../color-resolver.js";
@@ -78,7 +79,7 @@ export function methodBook(
       button.dataset.methodId = method.id;
       button.type = "button";
       const header = element("span", "method-item-head");
-      header.append(element("code", "", method.label));
+      header.append(element("code", "", method.label), icon("more"));
       button.append(header);
       button.style.backgroundColor = categoryColor(method.kind === "term" ? "proof" : "operation", colors);
       button.setAttribute("aria-expanded", "false");
@@ -109,8 +110,10 @@ export function methodBook(
     item.dataset.methodId = method.id;
     item.dataset.kind = method.kind;
     item.tabIndex = draggable ? 0 : -1;
-    item.setAttribute("role", "button");
-    item.setAttribute("aria-pressed", "false");
+    if (draggable) {
+      item.setAttribute("role", "button");
+      item.setAttribute("aria-pressed", "false");
+    }
     item.style.backgroundColor = bg;
 
     const mainRow = element("div", "method-item-row");
@@ -129,7 +132,7 @@ export function methodBook(
       stepperHost.replaceChildren(nextStepper);
     };
 
-    if (method.kind === "tactic") {
+    if (draggable && method.kind === "tactic") {
       stepperHost = element("div", "method-stepper-host");
       mainRow.append(stepperHost);
       rebuildStepper();
@@ -161,6 +164,7 @@ export function methodBook(
 
     if (draggable) {
       item.addEventListener("keydown", event => {
+        if (event.target !== item) return;
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
           options?.onSelect?.(getPayload());

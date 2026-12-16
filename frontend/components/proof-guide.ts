@@ -1,3 +1,4 @@
+import { placeGuide } from "./guide-layout.js";
 import {element} from "./dom.js";
 import {markdownView} from "./markdown.js";
 
@@ -43,45 +44,50 @@ export function proofGuide<S extends SpotlightStep>(steps: S[], targets: (focus:
   const update = () => {
     frame = 0;
     if (!active) return;
-    const width = window.innerWidth, height = window.innerHeight;
+    const width = overlay.clientWidth, height = overlay.clientHeight;
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
     const rectangles = holes().map(el => {
       const r = el.getBoundingClientRect();
-      const padX = 9;
-      // Context rows are adjacent: vertical padding would reveal another line.
-      const padY = el.classList.contains('proof-context-line') ? 0 : 9;
-      return {x: Math.max(0, r.left-padX), y: Math.max(0,r.top-padY), right: Math.min(width,r.right+padX), bottom: Math.min(height,r.bottom+padY)};
+      const pad = el.classList.contains("proof-context-line") ? 3 : 6;
+      const area = {x: Math.max(0,r.left-pad), y: Math.max(0,r.top-pad),
+        right: Math.min(width,r.right+pad), bottom: Math.min(height,r.bottom+pad)};
+      // Clip the spotlight to the visible part of each scrollable pane.
+      for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+        const style = getComputedStyle(parent);
+        if (style.overflowX === "visible" && style.overflowY === "visible") continue;
+        const clip = parent.getBoundingClientRect();
+        if (style.overflowX !== "visible") {
+          area.x = Math.max(area.x, clip.left);
+          area.right = Math.min(area.right, clip.right);
+        }
+        if (style.overflowY !== "visible") {
+          area.y = Math.max(area.y, clip.top);
+          area.bottom = Math.min(area.bottom, clip.bottom);
+        }
+      }
+      return area;
     }).filter(r => r.right > r.x && r.bottom > r.y);
-    mask.setAttribute('d', `M0 0H${width}V${height}H0Z` + rectangles.map(r => `M${r.x} ${r.y}H${r.right}V${r.bottom}H${r.x}Z`).join(''));
-    const anchor = rectangles[0];
-    const panelWidth = Math.min(360, width-32);
-    panel.style.width = `${panelWidth}px`;
-    let left = anchor ? anchor.right + 24 : width * .54;
-    let top = anchor ? anchor.y - 12 : Math.min(150, height*.15);
-    // For the apply card, use the open space immediately to its right.
-    if (left + panelWidth > width-16) left = Math.max(16, (anchor?.x ?? width)-panelWidth-24);
-    left = Math.max(16, Math.min(width-panelWidth-16, left));
+    const frames = rectangles.map(({x,y,right,bottom}) => {
+      const r = Math.min(10, (right-x)/2, (bottom-y)/2);
+      return `M${x+r} ${y}H${right-r}Q${right} ${y} ${right} ${y+r}V${bottom-r}Q${right} ${bottom} ${right-r} ${bottom}H${x+r}Q${x} ${bottom} ${x} ${bottom-r}V${y+r}Q${x} ${y} ${x+r} ${y}Z`;
+    });
+    mask.setAttribute('d', `M0 0H${width}V${height}H0Z` + frames.join(''));
+    const measure = (panelWidth: number) => {
+      panel.style.width = `${panelWidth}px`;
+      const heightNeeded = panel.offsetHeight;
+      return { width: panelWidth, heightNeeded, ...placeGuide(width, height, panelWidth, heightNeeded, rectangles) };
+    };
     panel.style.maxHeight = "";
-    const panelHeight = panel.offsetHeight;
-    const intervals = rectangles.filter(r => left < r.right && left+panelWidth > r.x).sort((a,b) => a.y-b.y);
-    const gaps: {start:number; end:number}[] = [];
-    let start = 16;
-    for (const r of intervals) {
-      if (r.y-16 > start) gaps.push({start, end:r.y-16});
-      start = Math.max(start, r.bottom+16);
+    let layout = measure(Math.min(360, width - 32));
+    // A shorter screen may have room beside the task, but none above or below it.
+    if (layout.maxHeight < layout.heightNeeded && layout.width > 252) {
+      const compact = measure(252);
+      if (compact.maxHeight / compact.heightNeeded > layout.maxHeight / layout.heightNeeded) layout = compact;
     }
-    if (height-16 > start) gaps.push({start,end:height-16});
-    const fits = gaps.filter(g => g.end-g.start >= panelHeight);
-    if (fits.length) {
-      top = fits.map(g => Math.max(g.start, Math.min(g.end-panelHeight, top))).sort((a,b) => Math.abs(a-top)-Math.abs(b-top))[0]!;
-    } else if (gaps.length) {
-      const gap = gaps.sort((a,b) => (b.end-b.start)-(a.end-a.start))[0]!;
-      top = gap.start;
-      panel.style.maxHeight = `${Math.max(80,gap.end-gap.start)}px`;
-    }
-    top = Math.max(16, Math.min(height-panel.offsetHeight-16, top));
-    panel.style.left = `${left}px`;
-    panel.style.top = `${top}px`;
+    panel.style.width = `${layout.width}px`;
+    panel.style.maxHeight = `${layout.maxHeight}px`;
+    panel.style.left = `${layout.left}px`;
+    panel.style.top = `${layout.top}px`;
   };
   const schedule = () => {if (active && !frame) frame = requestAnimationFrame(update);};
   const observer = new ResizeObserver(schedule);
@@ -95,14 +101,28 @@ export function proofGuide<S extends SpotlightStep>(steps: S[], targets: (focus:
     next.textContent = index === steps.length-1 ? (options.finishLabel ?? '开始尝试') : '下一步';
     observer.disconnect();
     observer.observe(panel);
-    for (const el of holes()) observer.observe(el);
-    const target = holes()[0];
-    if (target) target.scrollIntoView({block: 'nearest', inline: 'nearest'});
-    schedule();
-    (next.hidden ? panel : next).focus({preventScroll:true});
+    const targets = holes();
+    for (const target of targets) {
+      observer.observe(target);
+      target.scrollIntoView({block: "nearest", inline: "nearest"});
+    }
+    panel.scrollTop = 0;
+    update();
+    const focusTarget = step().advance === "click_method" ? targets[0] : null;
+    (focusTarget ?? (next.hidden ? panel : next)).focus({preventScroll: true});
   };
-  next.addEventListener('click', () => {if (index < steps.length-1) {index++; show();} else done();});
-  const focus = (event: FocusEvent) => {if (active && !inside(event.target)) (next.hidden ? panel : next).focus({preventScroll:true});};
+  next.addEventListener('click', () => {if (step().advance !== 'next') return; if (index < steps.length-1) {index++; show();} else done();});
+  const focus = (event: FocusEvent) => {
+    if (!active || inside(event.target)) return;
+    const method = step().advance === "click_method" ? holes()[0] : null;
+    (method ?? (next.hidden ? panel : next)).focus({preventScroll:true});
+  };
+  const blockOutside = (event: Event) => {
+    if (active && (!inside(event.target) || (event.target instanceof Element && event.target.closest(".arity-stepper")))) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  };
   const keyboard = (event: KeyboardEvent) => {
     if (!active) return;
     if (!inside(event.target) || (!options.allowTargetKeyboard && !panel.contains(event.target as Node) && (event.key === 'Enter' || event.key === ' '))) {
@@ -114,6 +134,8 @@ export function proofGuide<S extends SpotlightStep>(steps: S[], targets: (focus:
     active = false;
     cancelAnimationFrame(frame);
     observer.disconnect(); mutations.disconnect();
+    window.removeEventListener('pointerdown', blockOutside, true);
+    window.removeEventListener('click', blockOutside, true);
     window.removeEventListener('resize', schedule);
     window.removeEventListener('scroll', schedule, true);
     window.removeEventListener('focusin', focus, true);
@@ -121,6 +143,8 @@ export function proofGuide<S extends SpotlightStep>(steps: S[], targets: (focus:
     overlay.remove(); document.body.classList.remove('has-proof-guide');
     if (!signal?.aborted) onDone?.();
   };
+  window.addEventListener('pointerdown', blockOutside, true);
+  window.addEventListener('click', blockOutside, true);
   window.addEventListener('resize', schedule);
   window.addEventListener('scroll', schedule, true);
   window.addEventListener('focusin', focus, true);

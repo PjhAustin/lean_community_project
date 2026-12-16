@@ -1,3 +1,4 @@
+import { icon } from "./graphics.js";
 import type { Colors, Tutorial } from "../models.js";
 import { categoryColor, moduleColor } from "../color-resolver.js";
 import { element } from "./dom.js";
@@ -18,7 +19,8 @@ export function tutorialView(tutorial: Tutorial, colors: Colors, onComplete?: ()
     observer?.disconnect();
     const page = tutorial.pages[pageIndex]!;
     root.dataset.page = String(pageIndex + 1);
-    const heading = element("h1", "tutorial-title", `（${pageIndex + 1}/${tutorial.pages.length}）${page.title}`);
+    const heading = element("h1", "tutorial-title");
+    heading.append(element("span", "page-number", `（${pageIndex + 1}/${tutorial.pages.length}）`), page.title);
     heading.tabIndex = -1;
     const prose = markdownView(page.paragraphs.join("\n\n"));
     prose.classList.add("tutorial-prose");
@@ -58,6 +60,7 @@ export function tutorialView(tutorial: Tutorial, colors: Colors, onComplete?: ()
     const status = element("p", "tutorial-status");
     status.setAttribute("role", "status");
     const next = element("button", "check-button tutorial-next", page.buttonLabel);
+    next.append(icon("forward"));
     next.type = "button";
     const sync = () => {
       const pendingId = page.flipIds.find(id => !opened.has(id));
@@ -72,7 +75,7 @@ export function tutorialView(tutorial: Tutorial, colors: Colors, onComplete?: ()
         item.button.setAttribute("aria-label", revealed ? `${card.expression}，已翻开` : `翻开 ${card.expression} 卡片`);
         item.front.setAttribute("aria-hidden", String(revealed));
         item.back.setAttribute("aria-hidden", String(!revealed));
-        item.hint.textContent = locked ? "锁定" : "点击翻开";
+        item.hint.replaceChildren(icon(locked ? "lock" : "reset"), locked ? "锁定" : "点击翻开");
         item.button.title = locked ? `请先翻开 ${tutorial.cards.find(card => card.id === pendingId)!.expression}` : "";
       }
       next.disabled = pendingId !== undefined || (pageIndex === tutorial.pages.length - 1 && !onComplete);
@@ -132,6 +135,7 @@ export function tutorialView(tutorial: Tutorial, colors: Colors, onComplete?: ()
     const arrow = document.createElementNS(ns, "path");
     arrow.setAttribute("d", "M 0 0 L 7 4 L 0 8");
     arrow.setAttribute("fill", "none");
+    marker.setAttribute("overflow", "visible");
     marker.append(arrow);
     defs.append(marker);
     svg.append(defs);
@@ -148,24 +152,39 @@ export function tutorialView(tutorial: Tutorial, colors: Colors, onComplete?: ()
       return {edge, path};
     });
     diagram.prepend(svg);
+    // On first paint, bring the first actionable card into the diagram viewport.
+    // Later flips leave the explanation in place until the reader scrolls.
+    let initialPosition = true;
     const draw = () => {
       if (!root.isConnected || signal?.aborted) { observer?.disconnect(); return; }
+      if (initialPosition && viewport.clientWidth) {
+        initialPosition = false;
+        const first = nodes.get(page.flipIds[0] ?? "");
+        const center = first ? first.offsetLeft + first.offsetWidth / 2 : diagram.offsetWidth / 2;
+        viewport.scrollLeft = center + diagram.offsetLeft - viewport.clientWidth / 2;
+      }
       const bounds = diagram.getBoundingClientRect();
       svg.setAttribute("viewBox", `0 0 ${bounds.width} ${bounds.height}`);
       for (const {edge, path} of paths) {
         const from = nodes.get(edge.fromId)!.getBoundingClientRect();
         const to = nodes.get(edge.toId)!.getBoundingClientRect();
         const x1 = from.left + from.width / 2 - bounds.left;
-        const y1 = from.top - bounds.top;
+        const y1 = from.top - bounds.top - 3;
         const x2 = to.left + to.width / 2 - bounds.left;
         // An upward arrow must stop BELOW the target, outside its border/shadow.
         const y2 = to.bottom - bounds.top + ARROW_TIP_GAP;
         const middle = (y1 + y2) / 2;
         if (edge.relation === "implication") {
-          const startX = from.right - bounds.left;
+          const startX = from.right - bounds.left + 3;
           const endX = to.left - bounds.left - ARROW_TIP_GAP;
           const centerY = from.top + from.height / 2 - bounds.top;
-          path.setAttribute("d", `M ${startX} ${centerY} H ${endX}`);
+          // Leave the vertical proof link and its arrowhead clear at the crossing.
+          const label = edge.labelCardId && nodes.get(edge.labelCardId);
+          const cross = label && label.getBoundingClientRect();
+          const mid = cross ? cross.left + cross.width / 2 - bounds.left : null;
+          const gap = mid !== null && mid > startX + 8 && mid < endX - 8
+            ? `H ${mid-6} M ${mid+6} ${centerY}` : "";
+          path.setAttribute("d", `M ${startX} ${centerY} ${gap} H ${endX}`);
         } else if (columns === 6 && Math.abs(x1 - x2) > 1) {
           const targetY = to.top + to.height / 2 - bounds.top;
           const targetX = (x1 < x2 ? to.left - ARROW_TIP_GAP : to.right + ARROW_TIP_GAP) - bounds.left;
@@ -173,6 +192,14 @@ export function tutorialView(tutorial: Tutorial, colors: Colors, onComplete?: ()
         } else path.setAttribute("d", `M ${x1} ${y1} V ${middle} H ${x2} V ${y2}`);
       }
     };
+    // On narrow screens, start at the first required card without scrolling the page.
+    const first = page.flipIds[0];
+    const initialCard = first && nodes.get(first);
+    if (initialCard) requestAnimationFrame(() => {
+      if (!viewport.isConnected || viewport.scrollWidth <= viewport.clientWidth) return;
+      const box = initialCard.getBoundingClientRect();
+      viewport.scrollLeft += box.left - viewport.getBoundingClientRect().left + (box.width - viewport.clientWidth) / 2;
+    });
     observer = new ResizeObserver(draw);
     observer.observe(diagram);
     for (const node of nodes.values()) observer.observe(node);

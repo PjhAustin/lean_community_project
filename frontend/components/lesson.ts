@@ -1,3 +1,4 @@
+import { withAtlas } from "./atlas.js";
 import type { Atlas, Level, Colors } from "../models.js";
 import { element } from "./dom.js";
 import { markdownView } from "./markdown.js";
@@ -55,10 +56,13 @@ export function lessonView(
   };
   if (level.introduction) {
     main.dataset.phase = "introduction";
-    main.append(tutorialView(level.introduction, colors, () => {
+    const intro = tutorialView(level.introduction, colors, () => {
       renderExercise();
       window.scrollTo(0, 0);
-    }, options?.signal));
+    }, options?.signal);
+    if (level.tree?.engine === "lean" && options?.atlas) {
+      main.append(withAtlas(intro, options.atlas, colors, level));
+    } else main.append(intro);
   } else renderExercise();
   return main;
 }

@@ -1,3 +1,4 @@
+import { icon } from "./graphics.js";
 import type { Atlas, Colors, Level } from "../models.js";
 import { typeColor } from "../color-resolver.js";
 import { element } from "./dom.js";
@@ -6,6 +7,13 @@ import { methodBook } from "./method-book.js";
 /** Wrap any level's existing DOM so browsing/collapsing preserves check state. */
 export function withAtlas(lesson: HTMLElement, atlas: Atlas, colors: Colors, level: Level): HTMLElement {
   const shell = element("div", "atlas-shell");
+  const methods = methodBook(level.tree?.methods ?? level.code?.allowedMethods ?? [], colors,
+    level.kind === "tree" && !level.introduction, level.kind === "code");
+  shell.append(bookSidebar(shell, atlas, colors, methods, level.kind === "tree" || !!level.code?.referenceLevelId), lesson);
+  return shell;
+}
+
+export function bookSidebar(shell: HTMLElement, atlas: Atlas | undefined, colors: Colors, methods: HTMLElement, preferMethods: boolean) {
   shell.dataset.collapsed = "false";
   const sidebar = element("aside", "atlas-sidebar");
   sidebar.setAttribute("aria-label", "图鉴册与方法册");
@@ -13,8 +21,7 @@ export function withAtlas(lesson: HTMLElement, atlas: Atlas, colors: Colors, lev
   content.id = "atlas-content";
   const heading = element("h2", "atlas-heading", "图鉴册");
   const pages = element("div", "atlas-pages");
-  const methods = methodBook(level.tree?.methods ?? level.code?.allowedMethods ?? [], colors, level.kind === "tree", level.kind === "code");
-  let book = level.kind === "tree" || level.code?.referenceLevelId ? "方法册" : "图鉴册";
+  let book = preferMethods ? "方法册" : "图鉴册";
   const tabs = element("div", "book-tabs");
   const tabButtons: HTMLButtonElement[] = [];
   const updateBook = () => {
@@ -28,12 +35,14 @@ export function withAtlas(lesson: HTMLElement, atlas: Atlas, colors: Colors, lev
   };
   for (const name of ["图鉴册", "方法册"]) {
     const button = element("button", "book-tab", name);
+    button.prepend(icon(name === "方法册" ? "tree" : "layers"));
     button.type = "button";
     button.addEventListener("click", () => { book = name; updateBook(); });
     tabButtons.push(button);
     tabs.append(button);
   }
-  const toggle = element("button", "atlas-toggle", "‹");
+  const toggle = element("button", "atlas-toggle");
+  toggle.append(icon("more"));
   toggle.type = "button";
   toggle.setAttribute("aria-label", "收起图鉴册");
   toggle.setAttribute("aria-expanded", "true");
@@ -43,18 +52,20 @@ export function withAtlas(lesson: HTMLElement, atlas: Atlas, colors: Colors, lev
     const collapsed = shell.dataset.collapsed !== "true";
     shell.dataset.collapsed = String(collapsed);
     content.hidden = collapsed;
-    toggle.textContent = collapsed ? "›" : "‹";
     toggle.setAttribute("aria-expanded", String(!collapsed));
     updateBook();
   });
   const showGroups = () => {
     pages.replaceChildren();
+    if (!atlas) { pages.append(element("p", "empty-hint", "图鉴暂不可用。")); return; }
     for (const group of atlas.groups) {
       const button = element("button", "atlas-group", group.label);
+      button.append(icon("more"));
       button.style.backgroundColor = typeColor(group.visualTypeKey, colors);
       button.type = "button";
       button.addEventListener("click", () => {
         const back = element("button", "text-button atlas-back", "返回一级");
+        back.prepend(icon("back"));
         back.type = "button";
         back.addEventListener("click", () => { showGroups(); pages.querySelector("button")?.focus(); });
         const title = element("h3", "atlas-group-title", group.label);
@@ -75,7 +86,6 @@ export function withAtlas(lesson: HTMLElement, atlas: Atlas, colors: Colors, lev
   showGroups();
   content.append(tabs, heading, pages, methods);
   sidebar.append(content, toggle);
-  shell.append(sidebar, lesson);
   updateBook();
-  return shell;
+  return sidebar;
 }

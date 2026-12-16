@@ -10,6 +10,8 @@ export function codeGuide(root: HTMLElement, editor: HTMLElement, steps: ProofSt
   const method = methods.find(item => item.id === first.methodId);
   const button = shell.querySelector<HTMLElement>(`.method-code-button[data-method-id="${CSS.escape(first.methodId)}"]`);
   if (!button) return;
+  shell.querySelector<HTMLButtonElement>('.atlas-toggle[aria-expanded="false"]')?.click();
+  shell.querySelector<HTMLButtonElement>('.book-tab:last-child[aria-pressed="false"]')?.click();
   const examples = button.nextElementSibling as HTMLElement | null;
   const firstBlock = root.querySelector<HTMLElement>(`.proof-method[data-method-for="${CSS.escape(first.targetId)}"]`);
   const label = method?.label ?? first.methodId;
@@ -22,7 +24,10 @@ export function codeGuide(root: HTMLElement, editor: HTMLElement, steps: ProofSt
     if (focus === "method") return [button];
     if (focus === "code") return [examples, firstBlock, editor].filter((el): el is HTMLElement => Boolean(el));
     return [];
-  }, signal, () => shell.removeEventListener("click", onClick), {
+  }, signal, () => {
+    shell.removeEventListener("click", onClick);
+    editor.querySelector("textarea")?.focus({preventScroll: true});
+  }, {
     label: "证明代码引导", kind: "code", finishLabel: "开始编写", allowTargetKeyboard: true, observeRoot: shell,
   });
   function onClick(event: MouseEvent): void {

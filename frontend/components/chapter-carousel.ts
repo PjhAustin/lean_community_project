@@ -1,5 +1,5 @@
 /** Centered chapter scrolling with bounded rubber-band edges and spring snap. */
-export function enableChapterCarousel(strip: HTMLElement, cards: HTMLButtonElement[]): void {
+export function enableChapterCarousel(strip: HTMLElement, cards: HTMLButtonElement[], onCenter?: (index: number) => void): void {
   if (!cards.length) return;
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let position = 0;
@@ -26,6 +26,7 @@ export function enableChapterCarousel(strip: HTMLElement, cards: HTMLButtonEleme
   const paint = () => {
     const viewportCenter = strip.scrollLeft + strip.clientWidth / 2;
     const active = nearest(strip.scrollLeft - edge);
+    if (strip.dataset.centerIndex !== String(active)) onCenter?.(active);
     strip.dataset.centerIndex = String(active);
     strip.dataset.edgeOffset = String(edge);
     cards.forEach((card, index) => {
@@ -153,14 +154,23 @@ export function enableChapterCarousel(strip: HTMLElement, cards: HTMLButtonEleme
     }
   }, {passive: true});
   strip.addEventListener("keydown", event => {
-    let index = nearest(strip.scrollLeft - edge);
+    const focused = cards.indexOf(event.target as HTMLButtonElement);
+    let index = focused >= 0 ? focused : nearest(strip.scrollLeft - edge);
+    if (event.target === strip && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      cards[index]?.click();
+      return;
+    }
     if (event.key === "ArrowRight") index++;
     else if (event.key === "ArrowLeft") index--;
     else if (event.key === "Home") index = 0;
     else if (event.key === "End") index = cards.length - 1;
     else return;
     event.preventDefault();
-    snap(Math.max(0, Math.min(cards.length - 1, index)));
+    const destination = Math.max(0, Math.min(cards.length - 1, index));
+    // The focused chapter must match the one Enter will open, even mid-snap.
+    if (focused !== destination) cards[destination]?.focus({preventScroll: true});
+    else snap(destination);
   });
   strip.addEventListener("focusin", event => {
     if (pointer) return;
@@ -181,4 +191,5 @@ export function enableChapterCarousel(strip: HTMLElement, cards: HTMLButtonEleme
     strip.dataset.settling = "false";
   });
   resize.observe(strip);
+  for (const card of cards) resize.observe(card);
 }

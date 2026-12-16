@@ -107,7 +107,17 @@ export class PointerDragManager {
         return;
       }
       this.suppressClickUntil = performance.now() + 250;
+      this.updateDrag(event.clientX, event.clientY);
       const snapped = current.snapped;
+      if (!snapped && current.ghost && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        const ghost = current.ghost;
+        current.ghost = null;
+        const origin = current.originEl.getBoundingClientRect();
+        const end = `translate3d(${origin.left + origin.width/2}px, ${origin.top + origin.height/2}px, 0) translate(-50%, -50%) scale(.85)`;
+        const animation = ghost.animate([{transform: ghost.style.transform}, {transform: end, opacity: .25}],
+          {duration: 230, easing: "cubic-bezier(.18,.75,.26,1)"});
+        animation.onfinish = animation.oncancel = () => ghost.remove();
+      }
       const payload = current.payload;
       this.cleanup();
       if (snapped) {
@@ -180,7 +190,10 @@ export class PointerDragManager {
     let bestDistance = Infinity;
     for (const candidate of this.active.candidates) {
       const rect = candidate.element.getBoundingClientRect();
-      if (rect.width === 0 && rect.height === 0) continue;
+      if (rect.width === 0 || rect.height === 0) continue;
+      const clip = candidate.element.closest(".proof-canvas")?.getBoundingClientRect();
+      if (clip && (clientX < clip.left || clientX > clip.right || clientY < clip.top || clientY > clip.bottom
+        || rect.right <= clip.left || rect.left >= clip.right || rect.bottom <= clip.top || rect.top >= clip.bottom)) continue;
       const expandedLeft = rect.left - SNAP_PADDING_PX;
       const expandedRight = rect.right + SNAP_PADDING_PX;
       const expandedTop = rect.top - SNAP_PADDING_PX;

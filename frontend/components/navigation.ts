@@ -1,3 +1,4 @@
+import { chapterPlate, icon } from "./graphics.js";
 import { getIntroduction } from "../api.js";
 import type { Catalog, Chapter } from "../navigation-model.js";
 import { isAvailable, layoutNodes } from "../navigation-model.js";
@@ -10,35 +11,46 @@ export function chapterSelector(catalog: Catalog, open: (chapter: Chapter) => vo
   const main = element("main", "chapter-page");
   const header = element("div", "chapter-page-head");
   header.append(
-    element("p", "eyebrow", "LEAN LOGIC"),
     element("h1", "", "选择章节"),
     element("p", "chapter-subtitle", "通过交互式证明树与受控 Lean 代码，从基础命题逐步过渡到形式化证明。"),
   );
   main.append(header);
 
   const strip = element("div", "chapter-strip");
-  strip.setAttribute("aria-label", "章节选择器");
+  strip.setAttribute("role", "group");
+  strip.setAttribute("aria-label", "章节选择器，可用左右方向键切换章节");
   strip.tabIndex = 0;
   const cards: HTMLButtonElement[] = [];
+  const position = element("div", "chapter-position");
+  position.setAttribute("aria-hidden", "true");
   catalog.chapters.forEach((chapter, index) => {
     const card = element("button", "chapter-card");
     card.type = "button";
+    card.dataset.plate = String(index % 3);
+    position.append(element("span"));
     const meta = element("div", "chapter-card-meta");
     meta.append(
       element("span", "chapter-index", String(index + 1).padStart(2, "0")),
       element("span", "chapter-count", chapter.nodes.length ? `${chapter.nodes.length} 个关卡` : "筹备中"),
     );
-    card.append(
-      meta,
+    const cover = element("div", "chapter-cover");
+    cover.append(meta, chapterPlate(index));
+    const copy = element("div", "chapter-copy");
+    copy.append(
       element("h2", "", chapter.title),
       element("p", "chapter-desc", chapter.description || "敬请期待后续章节内容。"),
     );
+    const arrow = element("span", "chapter-arrow");
+    arrow.append(icon("forward"));
+    card.append(cover, copy, arrow);
     card.addEventListener("click", () => open(chapter));
     strip.append(card);
     cards.push(card);
   });
-  enableChapterCarousel(strip, cards);
-  main.append(strip);
+  enableChapterCarousel(strip, cards, index => {
+    Array.from(position.children).forEach((dot, i) => dot.classList.toggle("current", i === index));
+  });
+  main.append(strip, position);
   return main;
 }
 
@@ -52,9 +64,16 @@ export function chapterTree(chapter: Chapter, catalog: Catalog, enter: (id: stri
     element("span", "legend-item legend-locked", "未解锁"),
   );
   const titleLeft = element("div", "tree-heading-text");
-  titleLeft.append(element("h1", "", chapter.title), element("p", "", "选择可进入的关卡查看介绍，或按前置路径逐步解锁。"));
-  title.append(titleLeft, legend);
-
+  titleLeft.append(element("h1", "", chapter.title));
+  title.append(titleLeft);
+  if (!chapter.nodes.length) {
+    const empty = element("div", "empty-chapter");
+    empty.append(chapterPlate(catalog.chapters.indexOf(chapter)), element("h2", "", "本章暂无关卡"));
+    main.append(title, empty);
+    return main;
+  }
+  titleLeft.append(element("p", "", "选择关卡查看介绍。完成前置关卡后，即可解锁下一关。"));
+  title.append(legend);
   const workspace = element("div", "tree-workspace");
   const panel = element("aside", "introduction-panel");
   panel.setAttribute("aria-label", "关卡介绍");
@@ -66,9 +85,15 @@ export function chapterTree(chapter: Chapter, catalog: Catalog, enter: (id: stri
   viewport.tabIndex = 0;
   const stage = element("div", "tree-stage");
   const positions = layoutNodes(chapter.nodes);
-  if (chapter.nodes.some(node => node.rightOf)) {
-    stage.style.minWidth = `${Math.max(680, chapter.nodes.length * 220)}px`;
-  }
+  const points = Array.from(positions.values());
+  const center = (values: number[]) => (Math.min(...values) + Math.max(...values)) / 2;
+  const dx = 50 - center(points.map(point => point.x));
+  const dy = 50 - center(points.map(point => point.y));
+  for (const point of points) { point.x += dx; point.y += dy; }
+  const rows = new Set(points.map(point => point.y));
+  const columns = Math.max(...Array.from(rows, y => points.filter(p => p.y === y).length));
+  stage.style.minHeight = `${Math.max(360, rows.size * 155)}px`;
+  stage.style.minWidth = `${Math.max(320, (columns + 1) * 224)}px`;
 
   // Interactive pan & zoom state for the level-map canvas
   let panX = 0;
@@ -88,6 +113,7 @@ export function chapterTree(chapter: Chapter, catalog: Catalog, enter: (id: stri
   };
 
   const setZoom = (next: number, focalClientX?: number, focalClientY?: number) => {
+    centered = false;
     const clamped = Math.max(0.5, Math.min(1.8, Math.round(next * 100) / 100));
     if (focalClientX !== undefined && focalClientY !== undefined) {
       const rect = viewport.getBoundingClientRect();
@@ -108,10 +134,14 @@ export function chapterTree(chapter: Chapter, catalog: Catalog, enter: (id: stri
     applyTransform();
   };
 
+  let centered = true;
   const resetView = () => {
-    panX = 0;
-    panY = 0;
-    zoom = 1;
+    centered = true;
+    const spread = Math.max(...points.map(p => p.x)) - Math.min(...points.map(p => p.x));
+    const contentWidth = stage.offsetWidth * spread / 100 + 210;
+    zoom = Math.min(1, viewport.clientWidth / contentWidth, viewport.clientHeight / stage.offsetHeight);
+    panX = (viewport.clientWidth - stage.offsetWidth * zoom) / 2;
+    panY = (viewport.clientHeight - stage.offsetHeight * zoom) / 2;
     applyTransform();
   };
 
@@ -148,6 +178,7 @@ export function chapterTree(chapter: Chapter, catalog: Catalog, enter: (id: stri
       try { viewport.setPointerCapture(event.pointerId); } catch {}
     }
     event.preventDefault();
+    centered = false;
     panX = panGesture.originPanX + dx;
     panY = panGesture.originPanY + dy;
     applyTransform();
@@ -180,6 +211,7 @@ export function chapterTree(chapter: Chapter, catalog: Catalog, enter: (id: stri
     if (event.ctrlKey || event.metaKey) {
       setZoom(zoom + (event.deltaY < 0 ? 0.08 : -0.08), event.clientX, event.clientY);
     } else {
+      centered = false;
       panX -= event.deltaX;
       panY -= event.deltaY;
       applyTransform();
@@ -188,6 +220,7 @@ export function chapterTree(chapter: Chapter, catalog: Catalog, enter: (id: stri
 
   viewport.addEventListener("keydown", event => {
     if (event.target !== viewport) return;
+    if (event.key.startsWith("Arrow")) centered = false;
     const step = 48;
     if (event.key === "ArrowLeft") { event.preventDefault(); panX += step; applyTransform(); }
     else if (event.key === "ArrowRight") { event.preventDefault(); panX -= step; applyTransform(); }
@@ -245,7 +278,7 @@ export function chapterTree(chapter: Chapter, catalog: Catalog, enter: (id: stri
     const available = isAvailable(node, catalog.completedLevelIds);
     const completed = catalog.completedLevelIds.includes(node.id);
     const statusKey = !available ? "locked" : completed ? "completed" : "available";
-    const statusLabel = !available ? "未解锁" : completed ? "✓ 已完成" : "可挑战";
+    const statusLabel = !available ? "未解锁" : completed ? "已完成" : "可挑战";
 
     const wrapper = element("div", `tree-node tree-node-${statusKey}`);
     wrapper.dataset.status = statusKey;
@@ -268,11 +301,11 @@ export function chapterTree(chapter: Chapter, catalog: Catalog, enter: (id: stri
     );
     button.setAttribute("aria-pressed", "false");
 
-    wrapper.append(
-      button,
-      element("span", "node-title", node.title),
-      element("span", `node-status status-${statusKey}`, statusLabel),
-    );
+    const status = element("span", `node-status status-${statusKey}`, statusLabel);
+    status.prepend(icon(!available ? "lock" : completed ? "check" : "forward"));
+    const label = node.label && node.title.startsWith(`第 ${node.label} 关：`)
+      ? node.title.slice(`第 ${node.label} 关：`.length) : node.title;
+    wrapper.append(button, element("span", "node-title", label), status);
     if (!available && missing.length) {
       wrapper.append(element("span", "node-prereq-hint", `需先完成：${missing.join("、")}`));
     }
@@ -285,6 +318,7 @@ export function chapterTree(chapter: Chapter, catalog: Catalog, enter: (id: stri
       panel.hidden = false;
       workspace.classList.add("has-introduction");
       const close = element("button", "text-button", "关闭介绍");
+      close.prepend(icon("close"));
       close.type = "button";
       close.addEventListener("click", () => {
         selection++;
@@ -294,14 +328,19 @@ export function chapterTree(chapter: Chapter, catalog: Catalog, enter: (id: stri
         button.focus();
       });
       panel.replaceChildren(close, element("p", "", "正在加载介绍…"));
+      close.focus({preventScroll: true});
       panel.setAttribute("aria-busy", "true");
       try {
         const source = await getIntroduction(node.id);
         if (current !== selection) return;
         const open = element("button", "check-button", "进入关卡");
+        open.append(icon("forward"));
         open.type = "button";
         open.addEventListener("click", () => enter(node.id));
+        const keepFocus = document.activeElement === close;
         panel.replaceChildren(close, markdownView(source), open);
+        panel.scrollTop = 0;
+        if (keepFocus) close.focus({preventScroll: true});
       } catch (error) {
         if (current !== selection) return;
         panel.replaceChildren(close, element("p", "", `无法加载介绍。${errorText(error)}`));
@@ -312,6 +351,11 @@ export function chapterTree(chapter: Chapter, catalog: Catalog, enter: (id: stri
     stage.append(wrapper);
   });
 
+  const resize = new ResizeObserver(() => {
+    if (!viewport.isConnected) resize.disconnect();
+    else if (centered) resetView();
+  });
+  resize.observe(viewport);
   viewport.append(stage, controls);
   workspace.append(panel, viewport);
   main.append(title, workspace);

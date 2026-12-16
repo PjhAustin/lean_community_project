@@ -106,6 +106,11 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   assert.equal(submissions.at(-1).steps[0].methodId,'apply');
   assert.deepEqual(submissions.at(-1).steps[0].arguments,['h']);
   assert.equal(await page.locator('.proof-stub').count(),0);
+  const info = page.getByRole('button', {name:'Lean Info', exact:true});
+  await info.click();
+  assert.match(await page.locator('.tree-drawer').innerText(), /无剩余目标/);
+  assert.doesNotMatch(await page.locator('.tree-drawer').innerText(), /apply h|exact hp/);
+  await info.click();
   await page.screenshot({path:out+'/apply-exact-complete.png',fullPage:true});
 
   // Undo all later work stops at P; redo can restore the completed proof.

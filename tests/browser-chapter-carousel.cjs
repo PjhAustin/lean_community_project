@@ -69,6 +69,8 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   await cards.nth(1).click();
   await page.locator('.chapter-tree').waitFor();
   assert.match(await page.locator('h1').innerText(), /第 2 章/);
+  assert.equal(await page.locator('.empty-chapter').isVisible(), true);
+  assert.equal(await page.locator('.node-circle, .map-canvas-controls').count(), 0);
   assert.deepEqual(errors, []);
 
   const context = await browser.newContext({viewport: {width: 375, height: 812}, hasTouch: true, isMobile: true});
