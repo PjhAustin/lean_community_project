@@ -94,6 +94,16 @@ class HTTPTests(unittest.IsolatedAsyncioTestCase):
         status, _ = await exchange("GET", "/api/levels/missing")
         self.assertEqual(status, 404)
 
+    async def test_second_level_starts_with_four_reading_pages(self):
+        status, level = await exchange("GET", "/api/levels/level_02")
+        self.assertEqual(status, 200)
+        self.assertEqual(level["kind"], "tree")
+        self.assertEqual(level["tree"]["rootGoal"]["expression"], "Q")
+        intro = level["introduction"]
+        self.assertEqual([page["flipIds"] for page in intro["pages"]], [[], ["proof_hp"], ["implication", "proof_h"], ["tactic_exact", "tactic_apply"]])
+        self.assertIsNone(intro["nextLevelId"])
+        self.assertEqual(intro["pages"][-1]["buttonLabel"], "进入证明操作")
+
     async def test_serves_frontend_assets(self):
         status, page = await exchange("GET", "/")
         self.assertEqual(status, 200, "Build the frontend before running the full test suite")

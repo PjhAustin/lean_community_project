@@ -2,7 +2,37 @@
 
 from pathlib import Path
 
-from backend.models import Level
+from backend.models import Level, Tutorial
+
+
+def validate_tutorial(tutorial: Tutorial, level: Level) -> None:
+    if not tutorial.pages:
+        raise ValueError("Tutorial requires pages")
+    cards = {card.id: card for card in tutorial.cards}
+    if len(cards) != len(tutorial.cards) or "universe" in cards:
+        raise ValueError("Duplicate tutorial card ID")
+    for page in tutorial.pages:
+        if not set(page.visibleIds) <= cards.keys() or not set(page.flipIds) <= set(page.visibleIds) or len(set(page.flipIds)) != len(page.flipIds):
+            raise ValueError("Invalid tutorial page references")
+        for card_id, position in page.cardPositions.items():
+            if card_id not in page.visibleIds or position.column + 1 > tutorial.columns:
+                raise ValueError("Invalid tutorial page card placement")
+        if page.leadIn and (page.leadIn.column > tutorial.columns or (page.leadIn.columnSpan is not None and page.leadIn.column + page.leadIn.columnSpan - 1 > tutorial.columns)):
+            raise ValueError("Invalid tutorial lead-in placement")
+        if page.conversion and (page.conversion.afterId not in page.flipIds or cards[page.conversion.afterId].category != "proof"):
+            raise ValueError("Conversion must follow a proof card on this page")
+    for card in tutorial.cards:
+        if card.contextId not in {context.id for context in level.contexts}:
+            raise ValueError("Missing tutorial Lean context")
+        if card.category not in ("type", "term", "proposition", "proof", "operation") or card.column + 1 > tutorial.columns:
+            raise ValueError("Unsupported tutorial card category or position")
+        if card.category in ("term", "proposition") and (card.colorSourceId not in cards or cards[card.colorSourceId].category != "type"):
+            raise ValueError("Missing tutorial term color source")
+    targets = set(cards) | ({"universe"} if tutorial.universeLabel else set())
+    for edge in tutorial.edges:
+        if edge.fromId not in cards or edge.toId not in targets or (edge.labelCardId is not None and edge.labelCardId not in cards):
+            raise ValueError("Invalid tutorial diagram edge")
+
 
 
 def load_levels(directory: Path) -> dict[str, Level]:
@@ -23,23 +53,13 @@ def load_levels(directory: Path) -> dict[str, Level]:
             tutorial = level.tutorial
             if tutorial is None or level.tree is not None or level.code is not None or not tutorial.pages:
                 raise ValueError("Tutorial requires exclusive page configuration")
-            cards = {card.id: card for card in tutorial.cards}
-            if len(cards) != len(tutorial.cards) or "universe" in cards:
-                raise ValueError("Duplicate tutorial card ID")
-            for page in tutorial.pages:
-                if not set(page.visibleIds) <= cards.keys() or not set(page.flipIds) <= set(page.visibleIds) or len(set(page.flipIds)) != len(page.flipIds):
-                    raise ValueError("Invalid tutorial page references")
-            for card in tutorial.cards:
-                if card.contextId not in {context.id for context in level.contexts}:
-                    raise ValueError("Missing tutorial Lean context")
-                if card.category not in ("type", "term"):
-                    raise ValueError("Unsupported tutorial card category")
-                if card.category == "term" and (card.colorSourceId not in cards or cards[card.colorSourceId].category != "type"):
-                    raise ValueError("Missing tutorial term color source")
-            if any(edge.fromId not in cards or edge.toId not in {*cards, "universe"} for edge in tutorial.edges):
-                raise ValueError("Invalid tutorial diagram edge")
+            validate_tutorial(tutorial, level)
         elif level.tutorial is not None:
             raise ValueError("Tutorial configuration does not match kind")
+        if level.introduction is not None:
+            if level.kind != "tree" or level.introduction.nextLevelId is not None:
+                raise ValueError("Tree introduction must continue into its own exercise")
+            validate_tutorial(level.introduction, level)
         if level.id in levels:
             raise ValueError(f"Duplicate level ID: {level.id}")
         context_ids = [context.id for context in level.contexts]
@@ -55,6 +75,10 @@ def load_levels(directory: Path) -> dict[str, Level]:
             if level.kind == "tree" and exercise.engine == "lean":
                 if exercise.goalVisualTypeKey is None:
                     raise ValueError("Live tree requires a visual goal color reference")
+                if any(step.advance == "drop_apply" for step in exercise.guide) and not any(m.id == "apply" and m.operation == "apply" for m in methods):
+                    raise ValueError("Proof guide requires the apply method")
+                if any(step.advance == "drop_h" for step in exercise.guide) and not any(m.id == "h" and m.kind == "term" for m in methods):
+                    raise ValueError("Proof guide requires the h term")
                 tactics = {m.id for m in methods if m.kind == "tactic"}
                 terms = {m.id for m in methods if m.kind == "term"}
                 for rule in exercise.explanations:

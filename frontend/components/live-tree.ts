@@ -10,9 +10,10 @@ import {
   ProofHistory,
   type Draft,
 } from "./proof-history.js";
+import { proofGuide } from "./proof-guide.js";
 import { setupProofCanvas } from "./proof-canvas.js";
 import { buildReadOnlyTree } from "./read-only-tree.js";
-import { buildCodePreview, explainProofState, formatStep } from "./proof-feedback.js";
+import { explainProofState } from "./proof-feedback.js";
 import { forgetProof, rememberProof } from "../proof-memory.js";
 
 export interface LiveTreeOptions {
@@ -65,8 +66,12 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
   let revealedHints = 0;
   let activeLeftBook: "图鉴册" | "方法册" = "方法册";
   let leftCollapsed = false;
-  let activeDrawer: "code" | "hints" | "info" | null = null;
+  let activeDrawer: "hints" | "info" | null = null;
   let initialState: TreeState | null = null;
+  let guide: ReturnType<typeof proofGuide> | undefined;
+  // Verified tutorial steps become the immutable baseline for this visit.
+  const lockedTargets = new Set<string>();
+  const isLocked = (targetId: string) => lockedTargets.has(targetId);
 
   const current = (): TreeState => history.current().state;
 
@@ -224,9 +229,8 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
   fitBtn.type = "button";
   fitBtn.addEventListener("click", () => fitCanvas());
 
-  const drawerBtns = new Map<"code" | "hints" | "info", HTMLButtonElement>();
-  const drawerSpecs: { key: "code" | "hints" | "info"; label: string }[] = [
-    { key: "code", label: "代码预览" },
+  const drawerBtns = new Map<"hints" | "info", HTMLButtonElement>();
+  const drawerSpecs: { key: "hints" | "info"; label: string }[] = [
     { key: "hints", label: "提示" },
     { key: "info", label: "Lean Info" },
   ];
@@ -258,11 +262,10 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
   const completionCard = element("div", "completion-card");
   completionCard.hidden = true;
 
-  // On-demand Drawer (Code Preview / Hints / Lean Info)
+  // On-demand Drawer (Hints / Lean Info)
   const drawerHost = element("div", "tree-drawer");
   drawerHost.hidden = true;
 
-  const codeLinesHost = element("div", "code-preview-lines");
   mainStage.append(
     titleEl,
     promptEl,
@@ -286,9 +289,11 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
   const dragManager = new PointerDragManager({
     getCandidates: (payload: DragPayload): DropCandidate[] => {
       if (busy) return [];
+      if (guide?.active && !guide.accepts(payload.methodId, payload.arity)) return [];
       const candidates: DropCandidate[] = [];
       if (payload.kind === "tactic") {
         board.querySelectorAll<HTMLElement>(".proof-link[data-line-for]").forEach(el => {
+          if (isLocked(el.dataset.lineFor!)) return;
           candidates.push({
             element: el,
             kind: "tactic",
@@ -299,7 +304,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
       } else {
         board.querySelectorAll<HTMLElement>(".method-slot[data-slot-index]").forEach(el => {
           const methodEl = el.closest<HTMLElement>(".proof-method[data-method-for]");
-          if (!methodEl) return;
+          if (!methodEl || isLocked(methodEl.dataset.methodFor!)) return;
           candidates.push({
             element: el,
             kind: "term",
@@ -312,9 +317,13 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
       return candidates;
     },
     onDrop: (payload, candidate) => {
+      if (isLocked(candidate.targetId) || (payload.sourceSlot && isLocked(payload.sourceSlot.targetId))) return;
+      if (guide?.active && (candidate.targetId !== exercise.rootGoal.id || !guide.accepts(payload.methodId, payload.arity))) return;
+      const guidedDrop = guide?.active;
       clearSelection();
       if (payload.kind === "tactic" && candidate.kind === "tactic") {
         requestTacticInstall(candidate.targetId, payload.methodId, payload.arity);
+        if (guidedDrop) guide?.completeDrop();
       } else if (payload.kind === "term" && candidate.kind === "term" && candidate.slotIndex !== undefined) {
         requestTermInstall(candidate.targetId, candidate.slotIndex, payload.methodId, payload.sourceSlot);
       }
@@ -325,7 +334,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
         : `证明项 ${payload.label} 需要拖入已安装方法的空位中（已回弹，未修改证明）。`;
     },
     onClickSelect: payload => {
-      if (busy) return;
+      if (busy || guide?.active) return;
       if (selectedBlock && selectedBlock.methodId === payload.methodId && selectedBlock.kind === payload.kind) {
         clearSelection();
       } else {
@@ -348,10 +357,10 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
       el.classList.toggle("is-selected", active);
     });
     board.querySelectorAll<HTMLElement>(".proof-link[data-line-for]").forEach(el => {
-      el.classList.toggle("is-click-eligible", Boolean(selectedBlock?.kind === "tactic"));
+      el.classList.toggle("is-click-eligible", Boolean(selectedBlock?.kind === "tactic") && !isLocked(el.dataset.lineFor!));
     });
     board.querySelectorAll<HTMLElement>(".method-slot[data-slot-index]").forEach(el => {
-      el.classList.toggle("is-click-eligible", Boolean(selectedBlock?.kind === "term"));
+      el.classList.toggle("is-click-eligible", Boolean(selectedBlock?.kind === "term") && !isLocked(el.closest<HTMLElement>("[data-method-for]")!.dataset.methodFor!));
     });
     if (selectedBlock) {
       selectionBanner.hidden = false;
@@ -368,14 +377,11 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
     board.querySelectorAll<HTMLElement>("[data-goal-id]").forEach(el => {
       el.classList.toggle("is-linked-hover", Boolean(targetId && el.dataset.goalId === targetId));
     });
-    codeLinesHost.querySelectorAll<HTMLElement>(".code-preview-line").forEach(el => {
-      el.classList.toggle("is-linked-hover", Boolean(targetId && el.dataset.targetId === targetId));
-    });
   };
 
   // Upstream guard
   const withUpstreamGuard = (targetId: string, description: string, action: () => void) => {
-    if (busy) return;
+    if (busy || isLocked(targetId)) return;
     const affected = affectedDownstreamSteps(current().steps, targetId);
     if (affected > 0) {
       pendingUpstream = { targetId, affectedCount: affected, description, apply: action };
@@ -432,6 +438,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
     nextDraft: Draft | null,
     extraClear?: { targetId: string; slotIndex: number },
   ) => {
+    if (isLocked(targetId) || (extraClear && isLocked(extraClear.targetId))) return;
     serviceError = null;
     retryBtn.hidden = true;
     lastErrorRaw = null;
@@ -480,6 +487,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
     termId: string,
     sourceSlot?: { targetId: string; slotIndex: number },
   ) => {
+    if (isLocked(targetId) || (sourceSlot && isLocked(sourceSlot.targetId))) return;
     const term = methods.get(termId);
     if (!term || term.kind !== "term") return;
     const state = current();
@@ -496,6 +504,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
   };
 
   const requestArityChange = (targetId: string, nextArity: number) => {
+    if (guide?.active) return;
     const state = current();
     const accepted = state.steps.find(s => s.targetId === targetId);
     const existing = drafts.get(targetId) ?? (accepted ? { methodId: accepted.methodId, slots: [...accepted.arguments] } : null);
@@ -507,6 +516,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
   };
 
   const requestRemoveMethod = (targetId: string) => {
+    if (guide?.active) return;
     withUpstreamGuard(targetId, "移除此方法", () => {
       selectedCanvasNode = null;
       commitDraftEdit(targetId, null);
@@ -514,6 +524,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
   };
 
   const requestClearSlot = (targetId: string, slotIndex: number) => {
+    if (guide?.active) return;
     const state = current();
     const accepted = state.steps.find(s => s.targetId === targetId);
     const existing = drafts.get(targetId) ?? (accepted ? { methodId: accepted.methodId, slots: [...accepted.arguments] } : null);
@@ -536,6 +547,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
     serviceError = null;
     retryBtn.hidden = true;
     feedbackMessage.textContent = "Lean 正在验证…";
+    if (guide?.waitingForH) guide.setStatus("Lean 正在检查 apply h…");
     render();
 
     try {
@@ -555,7 +567,9 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
           newlyCreatedGoalId = created?.id ?? null;
           feedbackMessage.textContent = "Lean 已应用方法，请继续处理右侧目标。";
         }
+        const advanceGuide = guide?.waitingForH && step.targetId === exercise.rootGoal.id && step.methodId === "apply" && step.arguments.length === 1 && step.arguments[0] === "h";
         render();
+        if (advanceGuide) guide?.completeVerification();
         if (newlyCreatedGoalId) {
           const gid = newlyCreatedGoalId;
           requestAnimationFrame(() => scrollGoalIntoViewIfNeeded(gid));
@@ -564,6 +578,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
         errorTargetId = targetId;
         lastErrorRaw = state.diagnostics.map(item => item.data).join("\n");
         feedbackMessage.textContent = "Lean 检查未通过：\n" + lastErrorRaw;
+        if (guide?.waitingForH) guide.setStatus(feedbackMessage.textContent);
         render();
       }
     } catch (error) {
@@ -574,6 +589,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
       const msg = errorText(error);
       serviceError = { message: msg, retry: () => void submitStep(targetId, draft, priorSteps) };
       feedbackMessage.textContent = msg;
+      if (guide?.waitingForH) guide.setStatus(`${msg} 请重新拖入 h 重试。`);
       retryBtn.hidden = false;
       render();
     }
@@ -644,6 +660,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
 
   // Global keyboard shortcuts
   const handleGlobalKeyDown = (event: KeyboardEvent) => {
+    if (guide?.active) return;
     const activeEl = document.activeElement as HTMLElement | null;
     const inTextInput = Boolean(activeEl && (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA" || activeEl.isContentEditable));
     if (inTextInput) return;
@@ -715,7 +732,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
     }
   };
 
-  // Render on-demand Drawer (Code Preview / Hints / Lean Info)
+  // Render on-demand Drawer (Hints / Lean Info)
   const renderDrawer = () => {
     if (!initialState) return;
     drawerBtns.forEach((btn, key) => btn.setAttribute("aria-pressed", String(key === activeDrawer)));
@@ -726,27 +743,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
     drawerHost.hidden = false;
     const state = current();
 
-    if (activeDrawer === "code") {
-      const lines = buildCodePreview(state, drafts, methods, checkingTargetId, errorTargetId);
-      codeLinesHost.replaceChildren();
-      const statusLabels: Record<string, string> = { header: "", verified: "已验证", draft: "草稿", checking: "检查中", error: "错误" };
-      for (const line of lines) {
-        const row = element("div", `code-preview-line code-line-${line.status}`);
-        if (line.targetId) {
-          row.dataset.targetId = line.targetId;
-          row.tabIndex = 0;
-          row.addEventListener("mouseenter", () => setLinkedHover(line.targetId));
-          row.addEventListener("mouseleave", () => setLinkedHover(null));
-          row.addEventListener("focus", () => setLinkedHover(line.targetId));
-          row.addEventListener("blur", () => setLinkedHover(null));
-        }
-        if (linkedHoverTarget && line.targetId === linkedHoverTarget) row.classList.add("is-linked-hover");
-        row.append(element("span", "code-line-no", String(line.lineNumber)), element("code", "code-line-text", line.text));
-        if (statusLabels[line.status]) row.append(element("span", `code-line-badge badge-${line.status}`, statusLabels[line.status]!));
-        codeLinesHost.append(row);
-      }
-      drawerHost.replaceChildren(element("h3", "drawer-title", "代码预览（只读）"), codeLinesHost);
-    } else if (activeDrawer === "hints") {
+    if (activeDrawer === "hints") {
       const head = element("div", "drawer-head");
       head.append(element("h3", "drawer-title", "分级提示"));
       const revealBtn = element("button", "text-button", revealedHints >= hintsList.length ? "已显示全部提示" : `查看提示 (${revealedHints}/${hintsList.length})`);
@@ -792,8 +789,6 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
     }
     completionCard.hidden = false;
     const usedMethods = [...new Set(state.steps.map(s => methods.get(s.methodId)?.label ?? s.methodId))];
-    const codeLines = state.steps.map(step => "  " + formatStep(step, methods));
-    const headerLine = state.source.split("\n").find(l => l.startsWith("example ")) ?? "";
 
     const head = element("div", "completion-head");
     const icon = element("span", "completion-icon", "✓");
@@ -804,7 +799,6 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
     );
     head.append(icon, textWrap);
 
-    const codeBlock = element("pre", "completion-code", `${headerLine}\n${codeLines.join("\n")}`);
     const actions = element("div", "completion-actions");
     const retryChallenge = element("button", "toolbar-btn", "重新挑战");
     retryChallenge.type = "button";
@@ -819,7 +813,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
       });
       actions.append(nextBtn);
     }
-    completionCard.replaceChildren(head, codeBlock, actions);
+    completionCard.replaceChildren(head, actions);
   };
 
   // Main Tree Render
@@ -833,6 +827,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
 
     const build = (id: string): HTMLElement => {
       const node = state.nodes.find(item => item.id === id)!;
+      const locked = isLocked(id);
       const branch = element("div", "proof-branch");
       branch.dataset.goalId = id;
       if (linkedHoverTarget === id) branch.classList.add("is-linked-hover");
@@ -851,14 +846,15 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
 
       const line = element("div", "proof-link");
       line.dataset.lineFor = id;
-      line.tabIndex = 0;
+      line.tabIndex = locked ? -1 : 0;
       line.setAttribute("role", "button");
-      line.title = draft ? "拖入或点击以替换此方法" : "将方法拖到线路上";
+      line.setAttribute("aria-disabled", String(locked));
+      line.title = locked ? "引导步骤已锁定" : draft ? "拖入或点击以替换此方法" : "将方法拖到线路上";
       line.setAttribute("aria-label", draft ? `替换 ${node.expression} 右侧的方法` : `在 ${node.expression} 右侧线路安装方法`);
       if (!draft) line.classList.add("proof-stub");
 
       const activateLine = () => {
-        if (busy) return;
+        if (busy || locked) return;
         if (selectedBlock?.kind === "tactic") {
           const picked = selectedBlock;
           clearSelection();
@@ -889,9 +885,12 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
           installed.classList.add("is-node-selected");
         }
         installed.dataset.methodFor = id;
-        installed.tabIndex = 0;
+        installed.tabIndex = locked ? -1 : 0;
+        installed.dataset.locked = String(locked);
+        if (locked) installed.title = "引导步骤已锁定";
         installed.style.backgroundColor = categoryColor("operation", colors);
         installed.addEventListener("click", event => {
+          if (locked) return;
           if ((event.target as HTMLElement).closest(".method-slot, button")) return;
           selectedCanvasNode = { targetId: id };
           render();
@@ -903,13 +902,13 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
         top.append(element("code", "installed-method-name", method.label));
 
         const controls = element("div", "installed-method-controls");
-        controls.append(arityStepper(method.label, draft.slots.length, next => requestArityChange(id, next), busy));
+        controls.append(arityStepper(method.label, draft.slots.length, next => requestArityChange(id, next), busy || Boolean(guide?.active) || locked));
 
         const removeBtn = element("button", "node-remove-btn", "×");
         removeBtn.type = "button";
         removeBtn.setAttribute("aria-label", `移除 ${method.label}`);
         removeBtn.title = "移除方法 (Delete)";
-        removeBtn.disabled = busy;
+        removeBtn.disabled = busy || Boolean(guide?.active) || locked;
         removeBtn.addEventListener("click", event => {
           event.stopPropagation();
           requestRemoveMethod(id);
@@ -923,8 +922,9 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
         draft.slots.forEach((term, index) => {
           const slot = element("div", `method-slot ${term ? "is-filled" : "is-empty"}`);
           slot.dataset.slotIndex = String(index);
-          slot.tabIndex = 0;
+          slot.tabIndex = locked ? -1 : 0;
           slot.setAttribute("role", "button");
+          slot.setAttribute("aria-disabled", String(locked));
           slot.style.backgroundColor = categoryColor(term ? "proof" : "placeholder", colors);
           slot.setAttribute("aria-label", `${method.label} 的第 ${index + 1} 个空位${term ? `，当前为 ${methods.get(term)?.label ?? term}` : ""}`);
           if (selectedCanvasNode?.targetId === id && selectedCanvasNode.slotIndex === index) {
@@ -937,13 +937,13 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
             const clearBtn = element("button", "slot-clear-btn", "×");
             clearBtn.type = "button";
             clearBtn.setAttribute("aria-label", `清空第 ${index + 1} 个空位`);
-            clearBtn.disabled = busy;
+            clearBtn.disabled = busy || Boolean(guide?.active) || locked;
             clearBtn.addEventListener("click", event => {
               event.stopPropagation();
               requestClearSlot(id, index);
             });
             slot.append(clearBtn);
-            dragManager.attachSource(slot, () => busy ? null : ({
+            if (!locked) dragManager.attachSource(slot, () => busy ? null : ({
               methodId: term,
               kind: "term",
               label,
@@ -956,7 +956,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
           }
 
           const activateSlot = () => {
-            if (busy) return;
+            if (busy || locked) return;
             if (selectedBlock?.kind === "term") {
               const picked = selectedBlock;
               clearSelection();
@@ -1018,13 +1018,18 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
       if (signal?.aborted) return;
       initialState = structuredClone(state);
       history.reset(state);
-      contextPre.textContent = state.nodes[0]?.context ?? "";
+      contextPre.replaceChildren();
+      for (const [index, line] of (state.nodes[0]?.context ?? "").split("\n").entries()) {
+        const span = element("span", "proof-context-line", line);
+        span.dataset.contextLine = String(index);
+        contextPre.append(span, document.createTextNode("\n"));
+      }
       methodBookHost.replaceChildren(
         methodBook(exercise.methods, colors, true, false, {
           dragManager,
           getSelected: () => selectedBlock,
           onSelect: payload => {
-            if (busy) return;
+            if (busy || guide?.active) return;
             if (selectedBlock && selectedBlock.methodId === payload.methodId) clearSelection();
             else {
               selectedBlock = payload;
@@ -1035,6 +1040,38 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
       );
       feedbackMessage.textContent = "将方法拖到目标右侧的线路上，再填入证明项。";
       render();
+      if (exercise.guide?.length && !guide) {
+        guide = proofGuide(exercise.guide, focus => {
+          if (focus === "none") return [];
+          if (focus === "apply") return [
+            methodBookHost.querySelector<HTMLElement>('[data-method-id="apply"]'),
+            board.querySelector<HTMLElement>(`.proof-branch[data-goal-id="${CSS.escape(exercise.rootGoal.id)}"]`),
+          ].filter((el): el is HTMLElement => Boolean(el));
+          if (focus === "apply_h") return [
+            methodBookHost.querySelector<HTMLElement>('[data-method-id="h"]'),
+            board.querySelector<HTMLElement>(`.proof-method[data-method-for="${CSS.escape(exercise.rootGoal.id)}"]`),
+          ].filter((el): el is HTMLElement => Boolean(el));
+          if (focus === "current_goal") {
+            const pending = current().nodes.find(node => node.open);
+            return [
+              contextPre.querySelector<HTMLElement>('[data-context-line="2"]'),
+              pending ? board.querySelector<HTMLElement>(`.proof-goal[data-target-id="${CSS.escape(pending.id)}"]`) : null,
+            ].filter((el): el is HTMLElement => Boolean(el));
+          }
+          const index = {propositions: 0, implication: 1, proof: 2}[focus];
+          const line = contextPre.querySelector<HTMLElement>(`[data-context-line="${index}"]`);
+          return line ? [line] : [];
+        }, signal, () => {
+          // Preserve exactly the steps already checked by Lean, not later player work.
+          for (const step of current().steps) lockedTargets.add(step.targetId);
+          initialState = structuredClone(current());
+          drafts = new Map();
+          history.reset(initialState);
+          selectedCanvasNode = null;
+          clearSelection();
+          render();
+        });
+      }
     } catch (error) {
       if (signal?.aborted) return;
       const msg = errorText(error);

@@ -353,6 +353,8 @@ code, pre {
 
 .tutorial-card-description,
 .tutorial-card-note,
+.tutorial-card-description { white-space: pre-line; }
+
 .tutorial-card-examples {
   display: block;
   font-size: 14px;
@@ -417,6 +419,26 @@ code, pre {
 
 .tutorial-next:disabled {
   cursor: not-allowed;
+}
+
+/* Proof/implication introduction reuses tutorial cards and configured colors. */
+.header-reset-link[hidden] { display: none; }
+.tutorial-section-title { margin: 0 0 14px; font-size: 14px; font-weight: 600; color: var(--text-muted); }
+.tutorial-diagram[data-columns="6"] { max-width: 1080px; min-width: 840px; }
+.tutorial-diagram[data-columns="6"] .tutorial-front .tutorial-card-name { font-size: 28px; }
+.tutorial-diagram[data-columns="6"] .tutorial-card-static { align-self: end; }
+.tutorial-card[data-over-edge="true"] { margin-bottom: 84px; }
+.tutorial-diagram-lead-in { position: relative; z-index: 1; background: var(--color-surface); margin: 0; font-size: 15.5px; }
+.tutorial-diagram-lead-in p { margin: 8px 0; }
+.tutorial-edges path[data-relation="implication"] { stroke: var(--text); stroke-width: 2; }
+.tutorial-conversion { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: center; gap: 16px; max-width: 820px; margin: 32px auto 0; }
+.tutorial-conversion[hidden] { display: none; }
+.conversion-port, .conversion-module { padding: 18px 12px; border: 1px solid var(--color-border); background: var(--proof-color); border-radius: 12px; text-align: center; font-size: 15px; }
+.conversion-module { font-size: 26px; }
+.conversion-arrow { font-size: 24px; }
+@media (max-width: 600px) {
+  .tutorial-conversion { gap: 8px; }
+  .conversion-port, .conversion-module { padding: 12px 8px; font-size: 13px; }
 }
 
 /* ================= Chapter Selector ================= */
@@ -1622,16 +1644,6 @@ h2 {
   color: var(--success-text);
 }
 
-.completion-code {
-  margin: 0;
-  padding: 10px 12px;
-  background: rgba(255, 255, 255, 0.85);
-  border: 1px solid var(--success-border);
-  border-radius: var(--radius-sm);
-  font-size: 12.5px;
-  overflow-x: auto;
-}
-
 .completion-actions {
   display: flex;
   align-items: center;
@@ -1702,79 +1714,6 @@ h2 {
   font-size: 13px;
   font-weight: 600;
   color: var(--success-text);
-}
-
-/* Code Preview */
-.code-preview-lines {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-}
-
-.code-preview-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  font-size: 12.5px;
-  border-bottom: 1px solid rgba(203, 213, 225, 0.45);
-}
-
-.code-preview-line:last-child {
-  border-bottom: 0;
-}
-
-.code-preview-line.is-linked-hover {
-  background: var(--accent-soft);
-}
-
-.code-line-no {
-  width: 20px;
-  text-align: right;
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  flex: 0 0 auto;
-}
-
-.code-line-text {
-  flex: 1;
-  min-width: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.code-line-header .code-line-text {
-  color: var(--text-muted);
-}
-
-.code-line-badge {
-  font-size: 10px;
-  font-weight: 700;
-  padding: 1px 7px;
-  border-radius: 999px;
-  flex: 0 0 auto;
-}
-
-.badge-verified {
-  background: var(--success-bg);
-  color: var(--success-text);
-}
-
-.badge-draft {
-  background: var(--surface-subtle);
-  color: var(--text-muted);
-}
-
-.badge-checking {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.badge-error {
-  background: var(--error-bg);
-  color: var(--error-text);
 }
 
 /* ================= Level 2.1 Code Workspace ================= */
@@ -2194,3 +2133,33 @@ h2 {
     scroll-behavior: auto !important;
   }
 }
+
+/* Tactic flip-card text. */
+.tutorial-card[data-category="operation"] .tutorial-back { justify-content: flex-start; }
+.tutorial-card[data-category="operation"] .markdown { margin: 0; font-size: 14px; }
+.tutorial-card[data-category="operation"] .markdown p { margin: 10px 0; }
+.tutorial-status[hidden] { display: none; }
+
+/* Five-stage first-proof spotlight. */
+.proof-context-line { display: inline-block; }
+.proof-guide { position: fixed; inset: 0; z-index: 2000; pointer-events: none; }
+.proof-guide > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.proof-guide > svg > path { fill: color-mix(in srgb, var(--color-text) 42%, transparent); pointer-events: auto; }
+.proof-guide-panel { position: fixed; padding: 22px 24px; border-radius: 14px; border: 1px solid var(--color-border); color: var(--color-text); background: var(--color-surface); box-shadow: var(--shadow-sm); pointer-events: auto; }
+.proof-guide-count { margin: 0 0 10px; font-size: 12px; color: var(--text-muted); }
+.proof-guide-text { margin: 0 0 18px; font-size: 16px; line-height: 1.8; }
+.proof-guide-panel button[hidden] { display: none; }
+.has-proof-guide .drag-ghost { z-index: 2001; }
+
+.proof-guide-panel { overflow-y: auto; }
+
+.proof-guide-feedback { font-size: 14px; margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.proof-guide-feedback[hidden] { display: none; }
+
+.proof-guide-text { white-space: pre-line; }
+
+.proof-guide-text .markdown { font-size: inherit; line-height: inherit; white-space: normal; }
+.proof-guide-text .markdown p { margin: 0 0 12px; }
+.proof-guide-text .markdown p:last-child { margin-bottom: 0; }
+
+.proof-guide-text code { white-space: nowrap; }

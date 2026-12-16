@@ -7,67 +7,6 @@ export function formatStep(step: ProofStep, methods: Map<string, ProofMethod>): 
   return [method?.operation ?? step.methodId, ...args].join(" ");
 }
 
-export type CodeLineStatus = "header" | "verified" | "draft" | "checking" | "error";
-
-export interface CodePreviewLine {
-  lineNumber: number;
-  text: string;
-  targetId: string | null;
-  status: CodeLineStatus;
-}
-
-export function buildCodePreview(
-  state: TreeState,
-  drafts: Map<string, Draft>,
-  methods: Map<string, ProofMethod>,
-  checkingTargetId: string | null,
-  errorTargetId: string | null,
-): CodePreviewLine[] {
-  const lines: CodePreviewLine[] = [];
-  const headerLine = state.source.split("\n").find(line => line.startsWith("example ")) ?? "example : _ := by";
-  lines.push({ lineNumber: 1, text: headerLine, targetId: null, status: "header" });
-
-  let lineNo = 2;
-  const seenTargets = new Set<string>();
-  for (const step of state.steps) {
-    lines.push({
-      lineNumber: lineNo++,
-      text: "  " + formatStep(step, methods),
-      targetId: step.targetId,
-      status: "verified",
-    });
-    seenTargets.add(step.targetId);
-  }
-
-  for (const [targetId, draft] of drafts.entries()) {
-    if (seenTargets.has(targetId)) continue;
-    const method = methods.get(draft.methodId);
-    const op = method?.operation ?? method?.label ?? draft.methodId;
-    const args = draft.slots.map(slot => (slot ? (methods.get(slot)?.expression ?? methods.get(slot)?.label ?? slot) : "_"));
-    const status: CodeLineStatus =
-      checkingTargetId === targetId ? "checking"
-        : errorTargetId === targetId ? "error"
-        : "draft";
-    lines.push({
-      lineNumber: lineNo++,
-      text: `  ${op} ${args.join(" ")}`,
-      targetId,
-      status,
-    });
-  }
-
-  if (lines.length === 1) {
-    lines.push({
-      lineNumber: 2,
-      text: "  -- 拖入方法后将在此生成对应 Lean 代码",
-      targetId: null,
-      status: "draft",
-    });
-  }
-
-  return lines;
-}
-
 export interface PedagogicalExplanation {
   title: string;
   body: string;

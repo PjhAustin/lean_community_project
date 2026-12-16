@@ -58,7 +58,14 @@ class TreeExplanation(Model):
     text: str = Field(min_length=1)
 
 
+class ProofGuideStep(Model):
+    text: str = Field(min_length=1)
+    focus: Literal["none", "propositions", "implication", "proof", "apply", "apply_h", "current_goal"]
+    advance: Literal["next", "drop_apply", "drop_h"] = "next"
+
+
 class TreeExercise(Model):
+    guide: list[ProofGuideStep] = Field(default_factory=list)
     hints: list[str] = Field(default_factory=list)
     explanations: list[TreeExplanation] = Field(default_factory=list)
     nextLabel: str | None = None
@@ -81,32 +88,63 @@ class CodeExercise(Model):
 
 
 class TutorialCard(GameModule):
+    # Server-owned display/check metadata; never accepted as a user command.
+    checkTarget: Annotated[str, Field(min_length=1, max_length=1000)]
     front: str
-    row: Annotated[int, Field(ge=2, le=8)]
-    column: Annotated[int, Field(ge=1, le=3)]
+    row: Annotated[int, Field(ge=1, le=8)]
+    column: Annotated[int, Field(ge=1, le=5)]
     examples: str = ""
     note: str = ""
 
 
+class TutorialPlacement(Model):
+    row: Annotated[int, Field(ge=1, le=8)]
+    column: Annotated[int, Field(ge=1, le=5)]
+    offsetTop: Annotated[int, Field(ge=0, le=400)] = 0
+
+
+class TutorialLeadIn(Model):
+    row: Annotated[int, Field(ge=1, le=8)]
+    column: Annotated[int, Field(ge=1, le=6)] = 1
+    columnSpan: Annotated[int, Field(ge=1, le=6)] | None = None
+    paragraphs: list[str]
+
+
+class ProofConversion(Model):
+    afterId: Identifier
+    label: str
+    inputLabel: str
+    outputLabel: str
+
+
 class TutorialPage(Model):
     title: str
+    columns: Literal[4, 6] | None = None
     paragraphs: list[str]
     visibleIds: list[Identifier]
     flipIds: list[Identifier]
     buttonLabel: str
+    leadIn: TutorialLeadIn | None = None
+    cardPositions: dict[Identifier, TutorialPlacement] = Field(default_factory=dict)
+    conversion: ProofConversion | None = None
 
 
 class TutorialEdge(Model):
     fromId: Identifier
     toId: Identifier
+    relation: Literal["type", "implication"] = "type"
+    labelCardId: Identifier | None = None
 
 
 class Tutorial(Model):
-    universeLabel: str
+    title: str = ""
+    columns: Literal[4, 6] = 4
+    diagramLabel: str = "类型关系图，箭头指向对象所属的类型"
+    universeLabel: str | None = None
     cards: list[TutorialCard]
     edges: list[TutorialEdge]
     pages: list[TutorialPage]
-    nextLevelId: Identifier
+    nextLevelId: Identifier | None = None
 
 
 class Level(Model):
@@ -117,6 +155,7 @@ class Level(Model):
     tree: TreeExercise | None = None
     code: CodeExercise | None = None
     tutorial: Tutorial | None = None
+    introduction: Tutorial | None = None
     contexts: list[Context] = Field(default_factory=list)
     modules: list[GameModule] = Field(default_factory=list)
 

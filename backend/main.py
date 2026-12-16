@@ -27,10 +27,13 @@ async def lifespan(app: FastAPI):
     for level in app.state.adapter.levels.values():
         if level.tree and level.tree.goalVisualTypeKey and level.tree.goalVisualTypeKey not in app.state.colors.typeColors:
             raise ValueError("Unknown tree goal color reference")
-        if level.tutorial:
-            for card in level.tutorial.cards:
-                if card.category == "type" and card.visualTypeKey not in app.state.colors.typeColors:
-                    raise ValueError("Unknown tutorial type color reference")
+        for tutorial in (level.tutorial, level.introduction):
+            if tutorial:
+                for card in tutorial.cards:
+                    if card.category == "type" and card.visualTypeKey not in app.state.colors.typeColors:
+                        raise ValueError("Unknown tutorial type color reference")
+                    if card.category == "proof" and "proof" not in app.state.colors.categoryColors:
+                        raise ValueError("Missing tutorial proof color")
     for group in app.state.atlas.groups:
         for item in [group, *group.entries]:
             if item.visualTypeKey not in app.state.colors.typeColors:

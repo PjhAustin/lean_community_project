@@ -1,3 +1,4 @@
+const {readProofIntroduction} = require('./browser-helpers.cjs');
 // Real app/DOM, no successful Lean responses are substituted.
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
@@ -10,6 +11,8 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
  await fs.mkdir(out, { recursive: true });
  try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const palette = await (await page.request.get('http://127.0.0.1:8000/api/colors')).json();
+  const rgb = hex => 'rgb(' + hex.slice(1).match(/../g).map(value => parseInt(value, 16)).join(', ') + ')';
   const errors = [], checks = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('request', req => { if (req.url().endsWith('/api/check')) checks.push(req); });
@@ -38,9 +41,9 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   assert.equal(await card('nat').isDisabled(), true);
   assert.equal(await card('prop').isDisabled(), true);
   assert.equal(await next().isDisabled(), true);
-  assert.equal(await faceColor('type'), 'rgb(226, 232, 240)');
-  assert.equal(await faceColor('nat'), 'rgb(219, 234, 254)');
-  assert.equal(await faceColor('prop'), 'rgb(254, 243, 199)');
+  assert.equal(await faceColor('type'), rgb(palette.typeColors.type));
+  assert.equal(await faceColor('nat'), rgb(palette.typeColors.nat));
+  assert.equal(await faceColor('prop'), rgb(palette.typeColors.prop));
   assert.deepEqual(await edges().evaluateAll(items => items.map(el => [el.dataset.from, el.dataset.to])),
    [['type', 'universe'], ['nat', 'type'], ['prop', 'type']]);
   await page.waitForFunction(() => [...document.querySelectorAll('.tutorial-edges > path')].every(el => el.getAttribute('d')));
@@ -85,8 +88,9 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   assert.equal(await page.locator('.tutorial-diagram-viewport').evaluate(el => el.scrollWidth > el.clientWidth), true);
   await page.screenshot({path: out + '/terms-mobile.png', fullPage: true, animations: 'disabled'});
   await next().click();
+  await readProofIntroduction(page);
   await page.locator('.live-tree .proof-goal[data-target-id="root"]').waitFor();
-  assert.equal(await page.locator('.goal-expression').innerText(), 'Q');
+  assert.equal(await page.locator('.proof-goal[data-target-id="root"] .goal-expression').innerText(), 'Q');
   // Keyboard access and re-entry reset; no global completion is written.
   await page.setViewportSize({width: 1440, height: 1000});
   await enter();
@@ -96,7 +100,7 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   assert.equal(await next().isDisabled(), true);
   assert.equal(await card('nat').getAttribute('data-revealed'), 'false');
   await page.emulateMedia({reducedMotion: 'reduce'});
-  assert.equal(await card('type').locator('.tutorial-card-inner').evaluate(el => getComputedStyle(el).transitionDuration), '0s');
+  assert.ok(await card('type').locator('.tutorial-card-inner').evaluate(el => parseFloat(getComputedStyle(el).transitionDuration) <= 0.001));
   assert.equal(checks.length, 0);
   assert.deepEqual(errors, []);
   console.log('Tutorial passed: exact two-page sequence, locked cards/buttons, type-directed arrows, inherited colors, text/examples, keyboard, mobile, re-entry, real next-level Q. Screenshots: ' + out);

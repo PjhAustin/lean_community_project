@@ -18,6 +18,15 @@ Web 前端使用 HTML、CSS、TypeScript，Python FastAPI 负责 HTTP/JSON 接�
 
 ## 第二关：证明 Q
 
+树形关卡的通用界面不提供“代码预览”，完成卡只展示验证结果和操作入口，不展示完整证明代码。以后新增树形关卡沿用这一规则。
+
+进入证明界面后显示七阶段蒙版引导：开始证明、P/Q 命题、h 蕴含证明、hp 证明、拖入一个空位的 apply、将 h 拖入 apply 的空位、提示依据 hp 自行证明 P。前四步点击“下一步”，第五步拖入 apply 后进入第六步；Lean 确认 apply h 生效并返回新目标后进入第七步，显示 P 与 hp : P；点击“开始尝试”结束蒙版，由玩家自行选择下一步。引导完成的 `Q → apply h → P` 随即锁定，不可更改方法或参数；撤销、重置及重新挑战均保留这一段，玩家从 P 右侧继续证明。检查失败或通信失败时保留第六步，明确显示错误，可重新拖入 h 重试。每次进入重放引导，重置证明不会重放。其他区域遮罩并阻止操作；高亮位置随窗口、滚动和画布布局更新。
+
+
+进入第二关时，先显示“证明与蕴含 · Proof & Implication”四页教程：第一页介绍 P、Q 及其与 Prop 的关系；第二页展示引导说明并翻开 `hp : P`；第三页依次翻开 `P → Q`、`h : P → Q`。翻开 h 后展示输入输出关系：两端标注 P、Q，中间标注 `h : P → Q`，第四页按 exact → apply 顺序翻卡，仅保留两种策略的简短介绍。全部翻开后进入原树形证明操作。
+
+教程配置位于 `levels/level_02.json` 的 `introduction`，不是独立关卡节点。P、Q、P → Q 引用 Prop 配色，hp、h 引用统一证明色；翻卡不会提交证明、修改完成配置或提前请求 Lean 证明状态。每次重新进入第二关均从教程开始。
+
 ```lean
 example (P Q : Prop) (h : P → Q) (hp : P) : Q := by
   exact h hp
@@ -141,6 +150,7 @@ npm --prefix frontend test
 ```sh
 node tests/browser-smoke.cjs /path/to/existing/playwright/project
 node tests/browser-tutorial.cjs /path/to/existing/playwright/project
+node tests/browser-proof-introduction.cjs /path/to/existing/playwright/project
 node tests/browser-navigation.cjs /path/to/existing/playwright/project
 node tests/browser-tree-proof.cjs /path/to/existing/playwright/project
 node tests/browser-code-workspace.cjs /path/to/existing/playwright/project

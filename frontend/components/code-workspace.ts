@@ -4,6 +4,7 @@ import { getProof } from "../proof-memory.js";
 import { errorText } from "../presentation.js";
 import { element } from "./dom.js";
 import { liveTreeView } from "./live-tree.js";
+import { codeGuide } from "./code-guide.js";
 import { splitWorkspace } from "./split-workspace.js";
 
 function renderHighlightedCode(container: HTMLElement, source: string, errorLine: number | null, terms: Set<string>): void {
@@ -42,7 +43,7 @@ function renderGutter(gutter: HTMLElement, source: string, errorLine: number | n
   }
 }
 
-export function codeWorkspace(level: Level, colors: Colors, onNavigate?: (id: string) => void): HTMLElement {
+export function codeWorkspace(level: Level, colors: Colors, onNavigate?: (id: string) => void, signal?: AbortSignal): HTMLElement {
   const root = element("section", "code-workspace");
   const exercise = level.code!;
   const proof = exercise.referenceLevelId ? getProof(exercise.referenceLevelId) : undefined;
@@ -201,6 +202,7 @@ export function codeWorkspace(level: Level, colors: Colors, onNavigate?: (id: st
   void (async () => {
     try {
       const reference = await getReferenceTree(level.id, proof);
+      if (signal?.aborted || !root.isConnected) return;
       treeBody.replaceChildren(liveTreeView(reference.level, colors, { referenceState: reference.state }));
       declaration.textContent = reference.initial.source.split("\n").find(line => line.startsWith("example ")) ?? "";
       showInfo({
@@ -212,7 +214,11 @@ export function codeWorkspace(level: Level, colors: Colors, onNavigate?: (id: st
       });
       stamp.textContent = "Lean 初始证明状态";
       submit.disabled = false;
+      if (level.id === "level_02_1") {
+        codeGuide(root, editorShell, reference.state.steps, reference.level.tree!.methods, signal);
+      }
     } catch (error) {
+      if (signal?.aborted || !root.isConnected) return;
       treeBody.textContent = errorText(error);
       stamp.textContent = "引用树验证失败，暂不能提交代码。";
     }

@@ -23,29 +23,42 @@ export function lessonView(
   main.dataset.kind = level.kind;
   const navigate = options?.onNavigate ?? onNavigate;
 
-  if (level.kind === "tutorial") {
-    main.append(tutorialView(level, colors, navigate));
-  } else if (level.kind === "markdown") {
-    if (markdown === null) throw new Error("Missing Markdown lesson content");
-    const article = element("article", "markdown-lesson");
-    article.setAttribute("aria-label", level.title);
-    article.append(markdownView(markdown));
-    main.append(article);
-  } else if (level.kind === "tree" && level.tree?.engine === "lean") {
-    main.classList.add("tree-lesson-v2");
-    main.append(treeExerciseView(level, colors, navigate, {
-      atlas: options?.atlas,
-      signal: options?.signal,
-      onRegisterReset: options?.onRegisterReset,
-    }));
-  } else {
-    main.append(element("h1", "exercise-title", level.title));
-    if (level.kind === "code" && level.code?.referenceLevelId) {
-      main.classList.add("code-lesson");
-      main.append(codeWorkspace(level, colors, navigate));
+  const renderExercise = () => {
+    main.replaceChildren();
+    main.dataset.phase = "exercise";
+    if (level.kind === "tutorial") {
+      if (!level.tutorial) throw new Error("Missing tutorial configuration");
+      const nextId = level.tutorial.nextLevelId;
+      main.append(tutorialView(level.tutorial, colors, navigate && nextId ? () => navigate(nextId) : undefined, options?.signal));
+    } else if (level.kind === "markdown") {
+      if (markdown === null) throw new Error("Missing Markdown lesson content");
+      const article = element("article", "markdown-lesson");
+      article.setAttribute("aria-label", level.title);
+      article.append(markdownView(markdown));
+      main.append(article);
+    } else if (level.kind === "tree" && level.tree?.engine === "lean") {
+      main.classList.add("tree-lesson-v2");
+      main.append(treeExerciseView(level, colors, navigate, {
+        atlas: options?.atlas,
+        signal: options?.signal,
+        onRegisterReset: options?.onRegisterReset,
+      }));
     } else {
-      main.append(level.kind === "tree" ? treeExerciseView(level, colors, navigate) : codeExerciseView(level));
+      main.append(element("h1", "exercise-title", level.title));
+      if (level.kind === "code" && level.code?.referenceLevelId) {
+        main.classList.add("code-lesson");
+        main.append(codeWorkspace(level, colors, navigate, options?.signal));
+      } else {
+        main.append(level.kind === "tree" ? treeExerciseView(level, colors, navigate) : codeExerciseView(level));
+      }
     }
-  }
+  };
+  if (level.introduction) {
+    main.dataset.phase = "introduction";
+    main.append(tutorialView(level.introduction, colors, () => {
+      renderExercise();
+      window.scrollTo(0, 0);
+    }, options?.signal));
+  } else renderExercise();
   return main;
 }

@@ -1,3 +1,4 @@
+const {readProofIntroduction} = require('./browser-helpers.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -10,6 +11,8 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
  try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
   const errors = [];
+  const codeChecks = [];
+  page.on("request", request => { if (request.url().endsWith("/code/check")) codeChecks.push(request.postDataJSON()); });
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('http://127.0.0.1:8000');
   await page.locator('.chapter-card').first().click();
@@ -17,10 +20,13 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   assert.equal(await page.locator('[data-level-id="level_02_1"]').isDisabled(), true);
   await page.locator('[data-level-id="level_02"]').click();
   await page.getByRole('button', { name: '进入关卡', exact: true }).click();
+  await readProofIntroduction(page);
   const item = id => page.locator(`.method-item[data-method-id="${id}"]`);
   const method = id => page.locator(`.proof-method[data-method-for="${id}"]`);
   const pointerDrag = async (source, dest) => {
-   const s = await source.boundingBox();
+   // Drag the label, avoiding the arity controls inside a method block.
+   const label = source.locator('code').first();
+   const s = await (await label.count() ? label : source).boundingBox();
    const d = await dest.boundingBox();
    await page.mouse.move(s.x + s.width / 2, s.y + s.height / 2);
    await page.mouse.down();
@@ -31,7 +37,6 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
    await pointerDrag(item(tactic), page.locator(`.proof-link[data-line-for="${id}"]`));
    await pointerDrag(item(term), method(id).locator('.method-slot').first());
   };
-  await install('root', 'apply', 'h');
   await page.locator('[data-target-id="goal_1"]').waitFor();
   await install('goal_1', 'exact', 'hp');
   await page.getByRole('button', { name: '进入第 2.1 关', exact: true }).click();
@@ -45,13 +50,40 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   const info = page.getByRole('region', { name: 'Lean Info', exact: true });
   // section with aria-label is a region in the accessibility tree.
   await page.locator('.info-goal').filter({ hasText: '⊢ Q' }).waitFor();
+  const overlay = page.locator('.proof-guide[data-kind="code"]');
+  await overlay.locator('strong').filter({hasText:'代码'}).waitFor();
+  assert.equal(await overlay.getAttribute('data-step'), '1');
+  assert.equal(await item('apply').evaluate(el => {
+   const r=el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+  }), false);
+  await page.screenshot({path:out+'/guide-1.png',fullPage:true});
+  await overlay.getByRole('button', {name:'下一步'}).click();
+  assert.equal(await overlay.getAttribute('data-step'), '2');
+  assert.equal(await overlay.getByRole('button').isVisible(), false);
+  await page.screenshot({path:out+'/guide-2.png',fullPage:true});
+  await item('apply').click();
+  await page.locator('.proof-guide[data-kind="code"][data-step="3"]').waitFor();
+  assert.match(await overlay.innerText(), /apply h/);
+  assert.equal(await item('apply').getAttribute('aria-expanded'), 'true');
+  assert.equal(await item('apply').locator('xpath=following-sibling::*[1]').isVisible(), true);
+  assert.equal(await editor.inputValue(), '');
+  await page.screenshot({path:out+'/guide-3.png',fullPage:true});
+  // The editor remains usable (including space/Enter), without automatic checking.
+  await editor.pressSequentially('apply h');
+  await editor.press('Enter');
+  assert.equal(await editor.inputValue(), 'apply h\n');
+  await editor.fill('');
+  await overlay.getByRole('button', {name:'开始编写'}).click();
+  await overlay.waitFor({state:'detached'});
+  assert.equal(codeChecks.length, 0);
+  assert.equal(await editor.inputValue(), '');
   const panes = page.locator('.split-pane');
   let widths = await panes.evaluateAll(items => items.map(el => el.getBoundingClientRect().width));
   const total = widths.reduce((a,b) => a+b, 0);
   for (const [i, expected] of [0.5,0.3,0.2].entries()) assert.ok(Math.abs(widths[i]/total - expected) < 0.005);
   assert.equal(await page.locator('.split-workspace').getAttribute('data-ratios'), '0.5,0.3,0.2');
   for (const id of ['apply', 'exact', 'h', 'hp']) {
-   await item(id).click();
+   if (await item(id).getAttribute('aria-expanded') !== 'true') await item(id).click();
    const expanded = item(id).locator('xpath=following-sibling::*[1]');
    assert.ok((await expanded.innerText()).includes(id));
    assert.equal(await item(id).getAttribute('aria-expanded'), 'true');
@@ -102,6 +134,9 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   await page.getByRole('button', { name: '进入关卡', exact: true }).click();
   await page.locator('.read-only-tree').waitFor();
   assert.equal(await page.locator('.split-workspace').getAttribute('data-ratios'), '0.5,0.3,0.2');
+  await page.locator('.proof-guide[data-kind="code"]').getByRole('button', {name:'下一步'}).click();
+  await item('apply').click();
+  await page.locator('.proof-guide[data-kind="code"]').getByRole('button', {name:'开始编写'}).click();
   await page.setViewportSize({width: 375, height: 812});
   await page.getByRole('button', { name: '收起方法册' }).click();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
@@ -109,6 +144,6 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   await page.locator('.chapter-card').first().click();
   assert.equal(await page.locator('[data-level-id="level_02_1"]').isDisabled(), true);
   assert.deepEqual(errors, []);
-  console.log('Passed: solve level 2 -> 2.1; actual read-only tree; empty controlled editor; real Lean info; strict grammar; 50/30/20 proportions; pointer and keyboard resize; method code examples; navigation unlock; refresh clears proof; no progress writes. Screenshots: ' + out);
+  console.log('Passed: 3-step code guide, method click auto-advance, manual finish and submission, locked guided apply prefix; solve level 2 -> 2.1; actual read-only tree; empty controlled editor; real Lean info; strict grammar; 50/30/20 proportions; pointer and keyboard resize; method code examples; navigation unlock; refresh clears proof; no progress writes. Screenshots: ' + out);
  } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -14,6 +14,7 @@ export function categoryColor(key: string, colors: Colors): string {
 
 export function moduleColor(module: GameModule, modules: GameModule[], colors: Colors): string {
   // Visual references only. No comparison of Lean type names or proof validity.
+  if (module.category === "operation") return categoryColor("operation", colors);
   if (module.category === "proof") {
     const color = colors.categoryColors.proof;
     if (!color) throw new Error("Missing proof color");

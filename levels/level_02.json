@@ -91,6 +91,293 @@
         "text": "h 能把 P 的证明变成 Q 的证明，所以现在只需证明 P。看看哪条已知条件可以直接证明 P。"
       }
     ],
-    "nextLabel": "进入第 2.1 关"
+    "nextLabel": "进入第 2.1 关",
+    "guide": [
+      {
+        "text": "现在，让我们开始第一次证明！",
+        "focus": "none",
+        "advance": "next"
+      },
+      {
+        "text": "题目中给定了两个命题 P 和 Q，它们的类型都是 Prop。我们的目标是证明 Q。",
+        "focus": "propositions",
+        "advance": "next"
+      },
+      {
+        "text": "h : P → Q 表示 h 是命题 P → Q 的一个证明。它可以把 P 的证明转换为 Q 的证明。",
+        "focus": "implication",
+        "advance": "next"
+      },
+      {
+        "text": "hp : P 表示 hp 是命题 P 的一个证明，因此我们已经知道 P 成立。",
+        "focus": "proof",
+        "advance": "next"
+      },
+      {
+        "text": "接下来，我们尝试利用 h，把证明目标从 Q 转为 P。先将一个空位的 apply 拖到目标 Q 右侧的短线路上。填入 h 后，Lean 才会把目标转为 P。",
+        "focus": "apply",
+        "advance": "drop_apply"
+      },
+      {
+        "text": "我们利用 h : P → Q，把证明 Q 的任务转化为证明 P 的任务。请将方法册中的 h 拖入 apply 模块的空位。Lean 检查通过后，会生成新的目标 P。",
+        "focus": "apply_h",
+        "advance": "drop_h"
+      },
+      {
+        "text": "现在的证明目标是 P，而我们已经有 hp : P。\n\n尝试自行完成下一步证明吧！",
+        "focus": "current_goal",
+        "advance": "next"
+      }
+    ]
+  },
+  "introduction": {
+    "title": "证明与蕴含 · Proof & Implication",
+    "columns": 6,
+    "diagramLabel": "命题、证明与蕴含关系图；类型归属箭头指向所属类型，蕴含箭头由 P 指向 Q",
+    "cards": [
+      {
+        "id": "prop",
+        "name": "Prop",
+        "expression": "Prop",
+        "type": "Type",
+        "category": "type",
+        "contextId": "implication",
+        "checkTarget": "Prop",
+        "checkable": false,
+        "front": "Prop",
+        "row": 1,
+        "column": 3,
+        "description": "",
+        "examples": "",
+        "note": "",
+        "visualTypeKey": "prop"
+      },
+      {
+        "id": "proposition_p",
+        "name": "P",
+        "expression": "P: Prop",
+        "type": "Prop",
+        "category": "proposition",
+        "contextId": "implication",
+        "checkTarget": "P",
+        "checkable": false,
+        "front": "P: Prop",
+        "row": 2,
+        "column": 1,
+        "description": "",
+        "examples": "",
+        "note": "",
+        "colorSourceId": "prop"
+      },
+      {
+        "id": "proposition_q",
+        "name": "Q",
+        "expression": "Q: Prop",
+        "type": "Prop",
+        "category": "proposition",
+        "contextId": "implication",
+        "checkTarget": "Q",
+        "checkable": false,
+        "front": "Q: Prop",
+        "row": 2,
+        "column": 5,
+        "description": "",
+        "examples": "",
+        "note": "",
+        "colorSourceId": "prop"
+      },
+      {
+        "id": "proof_hp",
+        "name": "hp",
+        "expression": "hp : P",
+        "type": "P",
+        "category": "proof",
+        "contextId": "implication",
+        "checkTarget": "hp",
+        "checkable": false,
+        "front": "Proof",
+        "row": 4,
+        "column": 1,
+        "description": "hp 是一个属于命题 P 的 Term。在 Lean 中，这意味着 hp 是命题 P 的一个证明。",
+        "examples": "",
+        "note": "我们可以通过 hp 得知 P 成立。"
+      },
+      {
+        "id": "implication",
+        "name": "P → Q",
+        "expression": "P → Q",
+        "type": "Prop",
+        "category": "proposition",
+        "contextId": "implication",
+        "checkTarget": "P → Q",
+        "checkable": false,
+        "front": "Implication",
+        "row": 2,
+        "column": 3,
+        "description": "表示如果 P 成立，那么 Q 也成立。\n\nP → Q 本身也是一个命题，因此：",
+        "examples": "P → Q : Prop",
+        "note": "",
+        "colorSourceId": "prop"
+      },
+      {
+        "id": "proof_h",
+        "name": "h",
+        "expression": "h : P → Q",
+        "type": "P → Q",
+        "category": "proof",
+        "contextId": "implication",
+        "checkTarget": "h",
+        "checkable": false,
+        "front": "Proof",
+        "row": 4,
+        "column": 3,
+        "description": "h 是命题 P → Q 的一个证明。",
+        "examples": "我们可以将 h 理解为一种能够转换证明的工具：",
+        "note": "如果我们提供一个 P 的证明，h 就能够返回一个 Q 的证明。"
+      },
+      {
+        "id": "tactic_exact",
+        "name": "exact",
+        "expression": "exact",
+        "type": "",
+        "category": "operation",
+        "contextId": "implication",
+        "checkTarget": "exact",
+        "checkable": false,
+        "front": "exact",
+        "row": 1,
+        "column": 1,
+        "description": "当我们已经拥有当前目标所需要的证明时，可以使用 exact，将这个证明直接交给 Lean，从而完成当前的证明目标。"
+      },
+      {
+        "id": "tactic_apply",
+        "name": "apply",
+        "expression": "apply",
+        "type": "",
+        "category": "operation",
+        "contextId": "implication",
+        "checkTarget": "apply",
+        "checkable": false,
+        "front": "apply",
+        "row": 1,
+        "column": 3,
+        "description": "当我们还没有当前目标的证明，但拥有一个能够帮助我们得到该证明的函数时，可以使用 apply，将当前的证明目标转换为新的证明目标。"
+      }
+    ],
+    "edges": [
+      {
+        "fromId": "proposition_p",
+        "toId": "prop"
+      },
+      {
+        "fromId": "proposition_q",
+        "toId": "prop"
+      },
+      {
+        "fromId": "proof_hp",
+        "toId": "proposition_p"
+      },
+      {
+        "fromId": "implication",
+        "toId": "prop"
+      },
+      {
+        "fromId": "proposition_p",
+        "toId": "proposition_q",
+        "relation": "implication",
+        "labelCardId": "implication"
+      },
+      {
+        "fromId": "proof_h",
+        "toId": "implication"
+      }
+    ],
+    "pages": [
+      {
+        "title": "认识证明 · Proof",
+        "paragraphs": [
+          "在上一章中，我们认识了 `Prop`，即命题的类型。",
+          "在这一章的开始，我们先引入两个命题：",
+          "`P Q : Prop`",
+          "目前，我们只知道 P 和 Q 是两个命题，并不知道它们是否成立。"
+        ],
+        "visibleIds": [
+          "prop",
+          "proposition_p",
+          "proposition_q"
+        ],
+        "flipIds": [],
+        "buttonLabel": "下一页"
+      },
+      {
+        "title": "认识证明 · Proof",
+        "paragraphs": [
+          "那么，在 Lean 中，我们如何表示一个命题已经得到了证明呢？",
+          "我们可以引入一个属于该命题的 Term。"
+        ],
+        "visibleIds": [
+          "prop",
+          "proposition_p",
+          "proposition_q",
+          "proof_hp"
+        ],
+        "flipIds": [
+          "proof_hp"
+        ],
+        "buttonLabel": "下一页",
+        "cardPositions": {
+          "proof_hp": {
+            "row": 3,
+            "column": 1,
+            "offsetTop": 96
+          }
+        }
+      },
+      {
+        "title": "认识蕴含 · Implication",
+        "paragraphs": [
+          "现在，我们已经拥有了命题 P 的证明。",
+          "但是，如果我们想要证明另外一个命题 Q，该怎么办呢？",
+          "在 Lean 中，我们可以使用箭头 `→` 来表示两个命题之间的蕴含关系。"
+        ],
+        "visibleIds": [
+          "prop",
+          "proposition_p",
+          "proposition_q",
+          "proof_hp",
+          "implication",
+          "proof_h"
+        ],
+        "flipIds": [
+          "implication",
+          "proof_h"
+        ],
+        "buttonLabel": "下一页",
+        "conversion": {
+          "afterId": "proof_h",
+          "label": "h : P → Q",
+          "inputLabel": "P",
+          "outputLabel": "Q"
+        }
+      },
+      {
+        "title": "认识证明策略 · Tactic",
+        "columns": 4,
+        "paragraphs": [
+          "现在，我们理解了如何利用已有的证明构造出新的证明",
+          "但是，在实际形式化证明的过程中，我们还需要使用一个辅助：",
+          "**Tactic（证明策略）**可以帮助我们完成证明。目前，我们先认识两种基本的 Tactic：`exact` 和 `apply`。"
+        ],
+        "visibleIds": [
+          "tactic_exact",
+          "tactic_apply"
+        ],
+        "flipIds": [
+          "tactic_exact",
+          "tactic_apply"
+        ],
+        "buttonLabel": "进入证明操作"
+      }
+    ]
   }
 }

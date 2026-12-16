@@ -1,3 +1,4 @@
+const {readProofIntroduction} = require('./browser-helpers.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -17,6 +18,7 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
    await page.locator('.chapter-card').first().click();
    await page.locator('.node-circle[data-level-id="level_02"]').click();
    await page.getByRole('button', { name: '进入关卡', exact: true }).click();
+   await readProofIntroduction(page);
    await page.locator('.live-tree .proof-goal[data-target-id="root"]').waitFor();
   };
   const item = id => page.locator(`.method-item[data-method-id="${id}"]`);
@@ -26,7 +28,9 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   const color = locator => locator.evaluate(el => getComputedStyle(el).backgroundColor);
 
   const pointerDrag = async (source, dest) => {
-   const s = await source.boundingBox();
+   // Drag the label, avoiding the arity controls inside a method block.
+   const label = source.locator('code').first();
+   const s = await (await label.count() ? label : source).boundingBox();
    const d = await dest.boundingBox();
    await page.mouse.move(s.x + s.width / 2, s.y + s.height / 2);
    await page.mouse.down();
@@ -36,9 +40,11 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
 
   const setArity = async (container, count) => {
    const stepper = container.locator('.arity-stepper');
+   // Let the existing post-drag click suppression expire before changing arity.
    const current = Number(await stepper.getAttribute('data-arity'));
-   if (count > current) await stepper.locator('.arity-btn').last().click();
-   else if (count < current) await stepper.locator('.arity-btn').first().click();
+   if (count > current) await stepper.locator('.arity-btn').last().click({delay: 300});
+   else if (count < current) await stepper.locator('.arity-btn').first().click({delay: 300});
+   assert.equal(Number(await container.locator('.arity-stepper').getAttribute('data-arity')), count);
   };
 
   const dropMethod = async (method, id, count) => {
@@ -60,88 +66,75 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   assert.equal(await color(item('exact')), 'rgb(220, 234, 255)');
   assert.equal(await color(item('h')), 'rgb(228, 218, 250)');
 
-  // Invalid drop snaps back without mutating proof
-  const beforeInvalid = submissions.length;
-  const applyBox0 = await item('apply').boundingBox();
-  await page.mouse.move(applyBox0.x + 20, applyBox0.y + 20);
-  await page.mouse.down();
-  await page.mouse.move(applyBox0.x + 20, applyBox0.y + 220, { steps: 6 });
-  await page.mouse.up();
-  assert.equal(submissions.length, beforeInvalid);
-  assert.equal(await page.locator('.proof-method').count(), 0);
-
-  const before = submissions.length;
-  await dropMethod('exact', 'root', 2);
-  assert.equal(await target('root').locator('.method-slot').count(), 0);
-  assert.equal(await color(installed('root')), 'rgb(220, 234, 255)');
-  const goalBox = await target('root').boundingBox(), methodBox = await installed('root').boundingBox();
-  assert.ok(methodBox.x > goalBox.x + goalBox.width);
-  await dropTerm('h', 'root', 0);
-  assert.equal(submissions.length, before);
-  await dropTerm('hp', 'root', 1);
-  await feedback.filter({ hasText: '所有目标已解决' }).waitFor();
-  assert.equal(await page.locator('.proof-stub').count(), 0);
-  assert.equal(await color(installed('root').locator('.method-slot').first()), 'rgb(228, 218, 250)');
-  assert.equal(submissions.at(-1).methodId, 'exact');
-  assert.deepEqual(submissions.at(-1).arguments, ['h', 'hp']);
-  await page.getByRole('button', { name: '图鉴册', exact: true }).click();
-  await page.getByRole('button', { name: 'Type', exact: true }).click();
-  assert.equal(await page.locator('.atlas-entry').count(), 2);
-  await page.getByRole('button', { name: '方法册', exact: true }).click();
-  assert.match(await feedback.innerText(), /所有目标已解决/);
-  await page.screenshot({ path: out + '/exact-two.png', fullPage: true });
-
-  // Editing the accepted step invalidates that step and switches arity
-  await setArity(installed('root'), 1);
-  await feedback.filter({ hasText: 'Lean 检查未通过' }).waitFor();
-  assert.equal(await page.locator('.proof-goal').count(), 1);
-  assert.doesNotMatch(await feedback.innerText(), /所有目标已解决/);
-  assert.equal(await page.locator('.proof-stub').count(), 1);
-
-  // Two-step proof: apply h -> P -> exact hp (also test zoom/pan before drop)
-  await page.getByRole('button', { name: '放大画布' }).click();
-  await dropMethod('apply', 'root', 1);
-  await dropTerm('h', 'root', 0);
-  await target('goal_1').waitFor();
+  // Tutorial prefix is immutable through mouse, drag, shortcuts, undo and reset.
+  assert.equal(await installed('root').getAttribute('data-locked'), 'true');
   assert.equal(await target('goal_1').locator('.goal-expression').innerText(), 'P');
-  const left = await target('root').boundingBox(), right = await target('goal_1').boundingBox();
-  assert.ok(right.x > left.x);
-  assert.equal(await page.locator('.proof-stub').count(), 1);
-  assert.equal(await color(target('goal_1')), 'rgb(253, 231, 174)');
-  await page.screenshot({ path: out + '/apply-subgoal.png', fullPage: true });
-  await dropMethod('exact', 'goal_1', 1);
-  await dropTerm('hp', 'goal_1', 0);
-  await feedback.filter({ hasText: '所有目标已解决' }).waitFor();
-  assert.equal(submissions.at(-1).steps[0].methodId, 'apply');
-  assert.equal(await page.locator('.proof-stub').count(), 0);
-  await page.screenshot({ path: out + '/apply-exact-complete.png', fullPage: true });
+  assert.equal(await page.getByRole('button',{name:'撤销',exact:true}).isDisabled(),true);
+  for (const button of await installed('root').locator('button').all()) assert.equal(await button.isDisabled(),true);
+  const guidedRequests=submissions.length;
+  await dropMethod('exact','root',2);
+  await dropTerm('hp','root',0);
+  await installed('root').click();
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('Control+z');
+  assert.equal(submissions.length,guidedRequests);
+  assert.equal(await installed('root').locator('.slot-term-label').innerText(),'h');
+  assert.equal(await page.locator('.upstream-confirm-bar').isVisible(),false);
+  assert.equal(await installed('root').locator('.arity-value').innerText(),'1 个空位');
+  await page.getByRole('button',{name:'重置',exact:true}).click();
+  assert.equal(await target('goal_1').locator('.goal-expression').innerText(),'P');
+  assert.equal(await installed('root').getAttribute('data-locked'),'true');
+  assert.equal(await page.getByRole('button',{name:'撤销',exact:true}).isDisabled(),true);
+  await page.screenshot({path:out+'/locked-baseline.png',fullPage:true});
 
-  // Undo & Redo
-  await page.getByRole('button', { name: '撤销', exact: true }).click();
-  assert.equal(await page.locator('.completion-card').isVisible(), false);
-  assert.equal(await installed('goal_1').locator('.method-slot.is-empty').count(), 1);
-  await page.getByRole('button', { name: '重做', exact: true }).click();
+  // Continue at P; the guided h cannot be dragged out into the new method.
+  await page.getByRole('button',{name:'放大画布'}).click();
+  await dropMethod('exact','goal_1',1);
+  assert.equal(await installed('goal_1').getAttribute('data-locked'),'false');
+  assert.equal(await installed('goal_1').locator('.node-remove-btn').isEnabled(),true);
+  await pointerDrag(installed('root').locator('.method-slot'), installed('goal_1').locator('.method-slot'));
+  assert.equal(submissions.length,guidedRequests);
+  assert.equal(await installed('goal_1').locator('.method-slot.is-empty').count(),1);
+  assert.equal(await installed('root').locator('.slot-term-label').innerText(),'h');
+
+  // Wrong proof term is checked by real Lean and can be repaired by the player.
+  await dropTerm('h','goal_1',0);
+  await feedback.filter({hasText:'Lean 检查未通过'}).waitFor();
+  assert.equal(await target('goal_1').locator('.goal-expression').innerText(),'P');
+  await dropTerm('hp','goal_1',0);
+  await feedback.filter({hasText:'所有目标已解决'}).waitFor();
+  assert.equal(submissions.at(-1).steps[0].methodId,'apply');
+  assert.deepEqual(submissions.at(-1).steps[0].arguments,['h']);
+  assert.equal(await page.locator('.proof-stub').count(),0);
+  await page.screenshot({path:out+'/apply-exact-complete.png',fullPage:true});
+
+  // Undo all later work stops at P; redo can restore the completed proof.
+  const undo=page.getByRole('button',{name:'撤销',exact:true});
+  const redo=page.getByRole('button',{name:'重做',exact:true});
+  while(await undo.isEnabled()) await undo.click();
+  assert.equal(await page.locator('.proof-method').count(),1);
+  assert.equal(await installed('root').getAttribute('data-locked'),'true');
+  assert.equal(await target('goal_1').locator('.goal-expression').innerText(),'P');
+  await page.keyboard.press('Control+z');
+  assert.equal(await page.locator('.proof-method').count(),1);
+  while(await redo.isEnabled()) {
+   await redo.click();
+   await page.locator('.live-proof-board[aria-busy="false"]').waitFor();
+  }
   await page.locator('.completion-card').waitFor();
+  await page.getByRole('button',{name:'重新挑战',exact:true}).click();
+  assert.equal(await installed('root').getAttribute('data-locked'),'true');
+  assert.equal(await target('goal_1').locator('.goal-expression').innerText(),'P');
+  assert.equal(await page.locator('.proof-method').count(),1);
 
-  // Replacing upstream ancestor triggers confirmation and removes stale child
-  await dropMethod('apply', 'root', 2);
-  await page.getByRole('button', { name: '确认修改', exact: true }).click();
-  assert.equal(await page.locator('.proof-goal').count(), 1);
-  await dropTerm('h', 'root', 0);
-  await dropTerm('hp', 'root', 1);
-  await feedback.filter({ hasText: '所有目标已解决' }).waitFor();
-
-  // Wrong terms + repair
-  await open();
-  await dropMethod('exact', 'root', 2);
-  await dropTerm('hp', 'root', 0);
-  await dropTerm('h', 'root', 1);
-  await feedback.filter({ hasText: 'Lean 检查未通过' }).waitFor();
-  assert.equal(await page.locator('.proof-goal').count(), 1);
-  await dropTerm('h', 'root', 0);
-  await page.locator('.live-proof-board[aria-busy="false"]').waitFor();
-  await dropTerm('hp', 'root', 1);
-  await feedback.filter({ hasText: '所有目标已解决' }).waitFor();
+  // Other valid continuations of P and book browsing remain available.
+  await dropMethod('apply','goal_1',1);
+  await dropTerm('hp','goal_1',0);
+  await feedback.filter({hasText:'所有目标已解决'}).waitFor();
+  await page.getByRole('button',{name:'图鉴册',exact:true}).click();
+  await page.getByRole('button',{name:'Type',exact:true}).click();
+  assert.equal(await page.locator('.atlas-entry').count(),2);
+  await page.getByRole('button',{name:'方法册',exact:true}).click();
 
   await page.getByRole('button', { name: '收起方法册' }).click();
   assert.match(await feedback.innerText(), /所有目标已解决/);
@@ -149,6 +142,6 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   const catalog = await (await page.request.get('http://127.0.0.1:8000/api/chapters')).json();
   assert.deepEqual(catalog.completedLevelIds, ['level_01']);
   assert.deepEqual(errors, []);
-  console.log('Real Lean browser proof passed: pointer drag, zoom drop, undo/redo, upstream confirm, exact h hp, apply h -> exact hp, apply h hp, wrong terms repair. Screenshots: ' + out);
+  console.log('Real Lean browser proof passed: locked tutorial prefix, rejected replacement/slot drag/Delete, undo floor and reset checkpoint, editable P continuation, zoom drop, undo/redo, exact hp and apply hp, wrong term repair. Screenshots: ' + out);
  } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -36,6 +36,25 @@ class KindValidationTests(unittest.TestCase):
                     load_levels(Path(directory))
 
 
+    def test_introduction_cannot_reference_missing_cards_or_skip_to_another_level(self):
+        import copy
+        original = json.loads((Path(__file__).resolve().parents[1] / "levels/level_02.json").read_text())
+        original["tree"].pop("nextLevelId")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "level.json"
+            for mutation in ("missing_card", "non_proof_conversion", "next_level"):
+                data = copy.deepcopy(original)
+                introduction = data["introduction"]
+                if mutation == "missing_card":
+                    introduction["pages"][0]["flipIds"] = ["missing"]
+                elif mutation == "non_proof_conversion":
+                    next(page for page in introduction["pages"] if page.get("conversion"))["conversion"]["afterId"] = "implication"
+                else:
+                    introduction["nextLevelId"] = "level_02_1"
+                path.write_text(json.dumps(data))
+                with self.subTest(mutation=mutation), self.assertRaises(ValueError):
+                    load_levels(Path(directory))
+
     def test_all_kinds_and_mismatched_configuration(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "level.json"

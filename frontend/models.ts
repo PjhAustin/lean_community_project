@@ -26,7 +26,14 @@ export interface TreeExplanation {
   text: string;
 }
 
+export interface ProofGuideStep {
+  text: string;
+  focus: "none" | "propositions" | "implication" | "proof" | "apply" | "apply_h" | "current_goal";
+  advance: "next" | "drop_apply" | "drop_h";
+}
+
 export interface TreeExercise {
+  guide?: ProofGuideStep[];
   hints?: string[];
   explanations?: TreeExplanation[];
   nextLabel?: string | null;
@@ -63,20 +70,31 @@ export interface CodeInfo {
   diagnostics: {severity: string; data: string}[];
   errorLine: number | null;
 }
+export interface Tutorial {
+  title?: string;
+  columns?: 4 | 6;
+  diagramLabel?: string;
+  universeLabel: string | null;
+  cards: (GameModule & {front: string; row: number; column: number; examples: string; note: string})[];
+  edges: {fromId: string; toId: string; relation?: "type" | "implication"; labelCardId?: string | null}[];
+  pages: {title: string; columns?: 4 | 6 | null; paragraphs: string[]; visibleIds: string[]; flipIds: string[]; buttonLabel: string;
+    leadIn?: {row: number; column?: number; columnSpan?: number | null; paragraphs: string[]} | null;
+    cardPositions?: Record<string, {row: number; column: number; offsetTop?: number}>;
+    conversion?: {afterId: string; label: string; inputLabel: string; outputLabel: string} | null;
+  }[];
+  nextLevelId: string | null;
+}
+
 export interface Level {
   id: string;
   title: string;
   kind: "markdown" | "tree" | "code" | "tutorial";
-  tutorial: {
-    universeLabel: string;
-    cards: (GameModule & {front: string; row: number; column: number; examples: string; note: string})[];
-    edges: {fromId: string; toId: string}[];
-    pages: {title: string; paragraphs: string[]; visibleIds: string[]; flipIds: string[]; buttonLabel: string}[];
-    nextLevelId: string;
-  } | null;
+  tutorial: Tutorial | null;
+  introduction?: Tutorial | null;
   markdownFile: string | null;
   tree: TreeExercise | null;
   code: CodeExercise | null;
+  contexts?: {id: string; bindings: {name: string; type: string}[]}[];
   modules: GameModule[];
 }
 

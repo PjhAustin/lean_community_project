@@ -90,7 +90,10 @@ async function start(root: HTMLElement): Promise<void> {
           atlas,
           signal: lifecycle.signal,
           onNavigate: nextId => void lesson(nextId, chapter),
-          onRegisterReset: fn => { resetHandler = fn; },
+          onRegisterReset: fn => {
+            resetHandler = fn;
+            if (lifecycle === activeLesson) root.querySelector<HTMLButtonElement>(".header-reset-link")?.removeAttribute("hidden");
+          },
         });
 
         const wrapped = isLiveTree ? lessonEl : withAtlas(lessonEl, atlas, colors, level);
@@ -100,6 +103,7 @@ async function start(root: HTMLElement): Promise<void> {
           onReset: isLiveTree ? () => resetHandler?.() : undefined,
         });
         activeLesson = lifecycle;
+        if (!resetHandler) root.querySelector<HTMLButtonElement>(".header-reset-link")?.setAttribute("hidden", "");
         document.title = `Lean Logic · ${level.title}`;
       } catch (error) {
         if (version !== viewVersion) return;

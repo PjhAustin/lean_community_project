@@ -1,19 +1,19 @@
-import type { Colors, Level } from "../models.js";
-import { moduleColor } from "../color-resolver.js";
+import type { Colors, Tutorial } from "../models.js";
+import { categoryColor, moduleColor } from "../color-resolver.js";
 import { element } from "./dom.js";
 import { markdownView } from "./markdown.js";
 
 let diagramSequence = 0;
+const ARROW_TIP_GAP = 8;
 
 /** A configured reading sequence, independent of Lean proof/completion state. */
-export function tutorialView(level: Level, colors: Colors, onNavigate?: (id: string) => void): HTMLElement {
-  const tutorial = level.tutorial;
-  if (!tutorial) throw new Error("Missing tutorial configuration");
+export function tutorialView(tutorial: Tutorial, colors: Colors, onComplete?: () => void, signal?: AbortSignal): HTMLElement {
   const root = element("article", "tutorial");
   const opened = new Set<string>();
   let pageIndex = 0;
   let observer: ResizeObserver | undefined;
 
+  signal?.addEventListener("abort", () => observer?.disconnect(), {once: true});
   const render = () => {
     observer?.disconnect();
     const page = tutorial.pages[pageIndex]!;
@@ -24,12 +24,35 @@ export function tutorialView(level: Level, colors: Colors, onNavigate?: (id: str
     prose.classList.add("tutorial-prose");
     const viewport = element("div", "tutorial-diagram-viewport");
     viewport.tabIndex = 0;
-    viewport.setAttribute("aria-label", "类型关系图，箭头指向对象所属的类型");
+    const diagramLabel = tutorial.diagramLabel ?? "类型关系图，箭头指向对象所属的类型";
+    viewport.setAttribute("aria-label", diagramLabel);
     const diagram = element("div", "tutorial-diagram");
-    const universe = element("div", "tutorial-universe", tutorial.universeLabel);
-    universe.style.gridArea = "1 / 2 / 2 / span 2";
-    diagram.append(universe);
-    const nodes = new Map<string, HTMLElement>([["universe", universe]]);
+    const columns = page.columns ?? tutorial.columns ?? 4;
+    diagram.dataset.columns = String(columns);
+    diagram.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
+    const nodes = new Map<string, HTMLElement>();
+    if (tutorial.universeLabel) {
+      const universe = element("div", "tutorial-universe", tutorial.universeLabel);
+      universe.style.gridArea = "1 / 2 / 2 / span 2";
+      diagram.append(universe);
+      nodes.set("universe", universe);
+    }
+    if (page.leadIn) {
+      const leadIn = markdownView(page.leadIn.paragraphs.join("\n\n"));
+      leadIn.classList.add("tutorial-diagram-lead-in");
+      const column = page.leadIn.column ?? 1;
+      const span = page.leadIn.columnSpan ?? columns - column + 1;
+      leadIn.style.gridArea = `${page.leadIn.row} / ${column} / ${page.leadIn.row + 1} / span ${span}`;
+      diagram.append(leadIn);
+    }
+    const conversion = page.conversion ? element("section", "tutorial-conversion") : null;
+    if (conversion && page.conversion) {
+      conversion.setAttribute("aria-label", `${page.conversion.label} 的证明转换`);
+      conversion.style.setProperty("--proof-color", categoryColor("proof", colors));
+      conversion.append(element("span", "conversion-port", page.conversion.inputLabel),
+        element("span", "conversion-arrow", "→"), element("code", "conversion-module", page.conversion.label),
+        element("span", "conversion-arrow", "→"), element("span", "conversion-port", page.conversion.outputLabel));
+    }
     const interactive = new Map<string, {button: HTMLButtonElement; front: HTMLElement; back: HTMLElement; hint: HTMLElement}>();
     const footer = element("footer", "tutorial-footer");
     const status = element("p", "tutorial-status");
@@ -52,7 +75,9 @@ export function tutorialView(level: Level, colors: Colors, onNavigate?: (id: str
         item.hint.textContent = locked ? "锁定" : "点击翻开";
         item.button.title = locked ? `请先翻开 ${tutorial.cards.find(card => card.id === pendingId)!.expression}` : "";
       }
-      next.disabled = pendingId !== undefined || (pageIndex === tutorial.pages.length - 1 && !onNavigate);
+      next.disabled = pendingId !== undefined || (pageIndex === tutorial.pages.length - 1 && !onComplete);
+      if (conversion && page.conversion) conversion.hidden = !opened.has(page.conversion.afterId);
+      status.hidden = page.flipIds.length === 0;
       status.textContent = pendingId ? `请翻开 ${tutorial.cards.find(card => card.id === pendingId)!.expression}` : "全部卡片已翻开";
     };
     for (const id of page.visibleIds) {
@@ -61,7 +86,11 @@ export function tutorialView(level: Level, colors: Colors, onNavigate?: (id: str
       const node = isInteractive ? element("button", "tutorial-card") : element("div", "tutorial-card tutorial-card-static");
       node.dataset.cardId = id;
       node.dataset.category = card.category;
-      node.style.gridArea = `${card.row} / ${card.column} / ${card.row + 1} / span 2`;
+      if (tutorial.edges.some(edge => edge.labelCardId === id)) node.dataset.overEdge = "true";
+      const position = page.cardPositions?.[id] ?? card;
+      node.style.gridArea = `${position.row} / ${position.column} / ${position.row + 1} / span 2`;
+      const offsetTop = page.cardPositions?.[id]?.offsetTop;
+      if (offsetTop) node.style.marginTop = `${offsetTop}px`;
       node.style.setProperty("--card-color", moduleColor(card, tutorial.cards, colors));
       nodes.set(id, node);
       if (isInteractive) {
@@ -72,7 +101,9 @@ export function tutorialView(level: Level, colors: Colors, onNavigate?: (id: str
         const hint = element("span", "tutorial-card-hint");
         front.append(element("span", "tutorial-card-name", card.front), hint);
         const back = element("span", "tutorial-face tutorial-back");
-        back.append(element("span", "tutorial-card-name", card.expression), element("span", "tutorial-card-description", card.description));
+        back.append(element("span", "tutorial-card-name", card.expression));
+        if (card.category === "operation") back.append(markdownView(card.description));
+        else back.append(element("span", "tutorial-card-description", card.description));
         if (card.examples) back.append(element("span", "tutorial-card-examples", card.examples));
         if (card.note) back.append(element("span", "tutorial-card-note", card.note));
         inner.append(front, back);
@@ -93,7 +124,7 @@ export function tutorialView(level: Level, colors: Colors, onNavigate?: (id: str
     const svg = document.createElementNS(ns, "svg");
     svg.classList.add("tutorial-edges");
     svg.setAttribute("role", "img");
-    svg.setAttribute("aria-label", "箭头从对象指向它所属的类型");
+    svg.setAttribute("aria-label", diagramLabel);
     const markerId = `tutorial-arrow-${++diagramSequence}`;
     const defs = document.createElementNS(ns, "defs");
     const marker = document.createElementNS(ns, "marker");
@@ -104,20 +135,21 @@ export function tutorialView(level: Level, colors: Colors, onNavigate?: (id: str
     marker.append(arrow);
     defs.append(marker);
     svg.append(defs);
-    const paths = tutorial.edges.filter(edge => nodes.has(edge.fromId) && nodes.has(edge.toId)).map(edge => {
+    const paths = tutorial.edges.filter(edge => nodes.has(edge.fromId) && nodes.has(edge.toId) && (!edge.labelCardId || nodes.has(edge.labelCardId))).map(edge => {
       const path = document.createElementNS(ns, "path");
       path.dataset.from = edge.fromId;
       path.dataset.to = edge.toId;
+      path.dataset.relation = edge.relation ?? "type";
       path.setAttribute("marker-end", `url(#${markerId})`);
       const title = document.createElementNS(ns, "title");
-      title.textContent = `${tutorial.cards.find(card => card.id === edge.fromId)!.expression} → ${edge.toId === "universe" ? tutorial.universeLabel : tutorial.cards.find(card => card.id === edge.toId)!.expression}`;
+      title.textContent = `${edge.relation === "implication" ? "蕴含：" : "类型归属："}${tutorial.cards.find(card => card.id === edge.fromId)!.expression} → ${edge.toId === "universe" ? tutorial.universeLabel : tutorial.cards.find(card => card.id === edge.toId)!.expression}`;
       path.append(title);
       svg.append(path);
       return {edge, path};
     });
     diagram.prepend(svg);
     const draw = () => {
-      if (!root.isConnected) { observer?.disconnect(); return; }
+      if (!root.isConnected || signal?.aborted) { observer?.disconnect(); return; }
       const bounds = diagram.getBoundingClientRect();
       svg.setAttribute("viewBox", `0 0 ${bounds.width} ${bounds.height}`);
       for (const {edge, path} of paths) {
@@ -126,9 +158,19 @@ export function tutorialView(level: Level, colors: Colors, onNavigate?: (id: str
         const x1 = from.left + from.width / 2 - bounds.left;
         const y1 = from.top - bounds.top;
         const x2 = to.left + to.width / 2 - bounds.left;
-        const y2 = to.bottom - bounds.top - 4;
+        // An upward arrow must stop BELOW the target, outside its border/shadow.
+        const y2 = to.bottom - bounds.top + ARROW_TIP_GAP;
         const middle = (y1 + y2) / 2;
-        path.setAttribute("d", `M ${x1} ${y1} V ${middle} H ${x2} V ${y2}`);
+        if (edge.relation === "implication") {
+          const startX = from.right - bounds.left;
+          const endX = to.left - bounds.left - ARROW_TIP_GAP;
+          const centerY = from.top + from.height / 2 - bounds.top;
+          path.setAttribute("d", `M ${startX} ${centerY} H ${endX}`);
+        } else if (columns === 6 && Math.abs(x1 - x2) > 1) {
+          const targetY = to.top + to.height / 2 - bounds.top;
+          const targetX = (x1 < x2 ? to.left - ARROW_TIP_GAP : to.right + ARROW_TIP_GAP) - bounds.left;
+          path.setAttribute("d", `M ${x1} ${y1} V ${targetY} H ${targetX}`);
+        } else path.setAttribute("d", `M ${x1} ${y1} V ${middle} H ${x2} V ${y2}`);
       }
     };
     observer = new ResizeObserver(draw);
@@ -143,9 +185,10 @@ export function tutorialView(level: Level, colors: Colors, onNavigate?: (id: str
         render();
         window.scrollTo(0, 0);
         root.querySelector<HTMLElement>("h1")?.focus({preventScroll: true});
-      } else onNavigate?.(tutorial.nextLevelId);
+      } else { observer?.disconnect(); onComplete?.(); }
     });
-    root.replaceChildren(heading, prose, viewport, footer);
+    const sectionTitle = tutorial.title ? element("p", "tutorial-section-title", tutorial.title) : null;
+    root.replaceChildren(...(sectionTitle ? [sectionTitle] : []), heading, prose, viewport, ...(conversion ? [conversion] : []), footer);
     sync();
   };
   render();

@@ -9,7 +9,6 @@ import { readFileSync } from 'node:fs';
 import { bindProofShortcuts } from '../dist/components/live-tree.js';
 import { PointerDragManager } from '../dist/components/drag-manager.js';
 import {
-  buildCodePreview,
   explainProofState,
   summarizeLeanError,
 } from '../dist/components/proof-feedback.js';
@@ -88,24 +87,6 @@ test('affectedDownstreamSteps reports how many subsequent accepted steps will be
   assert.equal(affectedDownstreamSteps(afterExactHp.steps, 'root'), 1);
   assert.equal(affectedDownstreamSteps(afterExactHp.steps, 'goal_1'), 0);
   assert.equal(affectedDownstreamSteps(initialState.steps, 'root'), 0);
-});
-
-test('buildCodePreview separates header, verified, draft, checking, and error lines', () => {
-  const drafts = new Map([['goal_1', { methodId: 'exact', slots: [null] }]]);
-  const lines = buildCodePreview(afterApplyH, drafts, methods, null, null);
-  assert.equal(lines[0].status, 'header');
-  assert.equal(lines[1].text, '  apply h');
-  assert.equal(lines[1].status, 'verified');
-  assert.equal(lines[1].targetId, 'root');
-  assert.equal(lines[2].text, '  exact _');
-  assert.equal(lines[2].status, 'draft');
-  assert.equal(lines[2].targetId, 'goal_1');
-
-  const checkingLines = buildCodePreview(afterApplyH, drafts, methods, 'goal_1', null);
-  assert.equal(checkingLines[2].status, 'checking');
-
-  const errorLines = buildCodePreview(afterApplyH, drafts, methods, null, 'goal_1');
-  assert.equal(errorLines[2].status, 'error');
 });
 
 test('explainProofState adapts to apply h subgoal P, two-step completion, and errors', () => {
