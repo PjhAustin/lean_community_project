@@ -67,21 +67,26 @@ example (P Q : Prop) (h : P → Q) (hp : P) : Q := by
 
 ## 安装与启动
 
-在项目根目录执行：
+先安装 Git、Node.js（含 npm）和 elan（提供 Lean/Lake）。首次下载工具链和依赖需要网络。macOS 用户安装 uv 后可直接双击仓库中的 `Start.command`，使用它自动打开的地址。如果 8000 端口已被占用，脚本会另选端口。
+
+手动启动时，在项目根目录执行以下命令。前三行只需在首次配置或相应依赖变化后执行。
 
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.lock.txt
 .venv/bin/python scripts/setup_repl.py
-npm --prefix frontend ci --ignore-scripts
-npm --prefix frontend run build
 .venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 ```
 
-准备 Git、elan（提供 Lean/Lake）。首次安装 Lean 需要网络和磁盘空间，不修改全局默认工具链。
-打开 <http://127.0.0.1:8000>。未构建前端时主页返回 503 及构建提示。
+手动启动后打开 <http://127.0.0.1:8000>。两种启动方式都会按锁文件检查前端依赖，缺失或不匹配时自动执行 `npm ci`，并校验 TypeScript 源码、构建配置和生成的 JavaScript。首次启动、旧版升级或文件损坏时自动编译。编译失败会停止启动，请查看终端报错。
 
-修改 JSON 或 Python 后重启服务；修改 TypeScript 后重新编译并刷新；仅修改 Markdown 后重新打开对应介绍或关卡即可。
+### 拉取更新与日常编辑
+
+- 执行 `git pull` 后，先用 Ctrl+C 停掉旧服务，再按原方式启动并打开本次显示的地址。这样后端和关卡配置也会一起更新。
+- 仅修改 TypeScript 或 CSS 时刷新首页即可。首页会复查编译结果，编译出错时返回 503，修复后刷新重试。前端依赖变化时需要重启服务。
+- 修改 JSON 配置或 Python 后重启服务。仅修改 Markdown 时重新打开对应介绍或关卡即可。
+- `frontend/dist/` 和 `frontend/node_modules/` 是本机生成的目录，无需提交或互相复制。
+
 详细编辑说明见 [手搓操作教学.md](手搓操作教学.md)。
 
 ## 配置与文件职责

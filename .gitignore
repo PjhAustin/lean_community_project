@@ -5,4 +5,4 @@ __pycache__/
 lean/repl/
 frontend/node_modules/
 frontend/dist/
-
+frontend/.ts-build-*/

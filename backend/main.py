@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import PlainTextResponse
 from backend.catalog import Catalog, load_catalog
+from backend.frontend_build import FrontendBuildError, ensure_frontend
 
 from backend.lean_interface import ROOT, LeanBackendError, LeanInterface
 from backend.level_loader import load_levels
@@ -20,6 +21,7 @@ from backend.code_adapter import check_code, validated_reference, InvalidProofCo
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    ensure_frontend(ROOT / "frontend", startup=True)
     app.state.adapter = LogicAdapter(load_levels(ROOT / "levels"), LeanInterface())
     app.state.colors = Colors.model_validate_json((ROOT / "config" / "colors.json").read_text())
     app.state.catalog = load_catalog(ROOT / "config" / "chapters.json", set(app.state.adapter.levels))
@@ -58,9 +60,11 @@ app.mount("/styles", StaticFiles(directory=ROOT / "frontend" / "styles"), name="
 
 @app.get("/", include_in_schema=False)
 def index():
-    if not (ROOT / "frontend" / "dist" / "main.js").is_file():
+    try:
+        ensure_frontend(ROOT / "frontend")
+    except FrontendBuildError as exc:
         return JSONResponse(status_code=503, content={"error": {
-            "code": "FRONTEND_NOT_BUILT", "message": "请先在 frontend 目录执行 npm ci 和 npm run build。",
+            "code": "FRONTEND_BUILD_FAILED", "message": str(exc),
         }})
     return FileResponse(ROOT / "frontend" / "index.html")
 

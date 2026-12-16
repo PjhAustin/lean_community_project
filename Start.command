@@ -23,12 +23,10 @@ backup() {
     mv "$1" "$state/$2"
   fi
 }
-if ! cmp -s frontend/package-lock.json "$state/package-lock.json" || [[ ! -f frontend/node_modules/typescript/bin/tsc ]]; then
-  backup frontend/node_modules original-node_modules
-  npm --prefix frontend ci --ignore-scripts --no-fund --no-audit
-  cp frontend/package-lock.json "$state/"
-fi
-npm --prefix frontend run build
+# Use the same dependency and build checks as direct Uvicorn startup.
+"$py" -c 'from backend.frontend_build import ensure_frontend
+from backend.lean_interface import ROOT
+ensure_frontend(ROOT / "frontend", startup=True)'
 if ! cmp -s lean/repl-version.json "$state/repl-version.json" || [[ ! -x lean/repl/.lake/build/bin/repl ]]; then
   echo "正在安装项目指定的 Lean 并编译 REPL，首次运行可能需要几分钟…"
   if [[ -d lean/repl/.git ]]; then
