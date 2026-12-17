@@ -16,6 +16,7 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   assert.equal(await page.locator('.chapter-card').count(), 3);
   await page.screenshot({ path: out + '/chapters.png', fullPage: true });
   await page.locator('.chapter-card').first().click();
+  await page.locator('.chapter-tree').waitFor();
   assert.equal(await page.locator('.node-circle').count(), 3);
   assert.equal(await page.locator('.node-circle').first().isEnabled(), true);
   await page.locator('.node-circle').first().click();
@@ -23,7 +24,7 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   assert.match(await page.locator('.markdown').innerText(), /Nat/);
   await page.screenshot({ path: out + '/introduction.png', fullPage: true });
   await page.getByRole('button', { name: '关闭介绍' }).click();
-  assert.equal(await page.locator('aside').isVisible(), false);
+  await page.locator('.introduction-panel').waitFor({state:'hidden'});
   await page.locator('.node-circle').first().focus();
   await page.keyboard.press('Enter');
   await page.getByRole('button', { name: '进入关卡', exact: true }).click();
@@ -33,6 +34,7 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   await page.getByRole('button', { name: '返回章节' }).click();
   await page.setViewportSize({ width: 375, height: 812 });
   await page.locator('.chapter-card').first().click();
+  await page.locator('.chapter-tree').waitFor();
   await page.locator('.node-circle').first().click();
   await page.locator('.markdown').waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
@@ -52,7 +54,15 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   await strip.hover();
   await page.mouse.wheel(500, 0);
   await page.waitForFunction(() => document.querySelector('.chapter-strip').scrollLeft > 0);
+  await strip.focus();
+  await page.keyboard.press('Home');
+  await page.waitForFunction(() => {
+   const s=document.querySelector('.chapter-strip'),card=s.querySelector('.chapter-card');
+   const a=s.getBoundingClientRect(),b=card.getBoundingClientRect();
+   return s.dataset.settling==='false' && Math.abs(b.left+b.width/2-a.left-a.width/2)<1;
+  });
   await page.locator('.chapter-card').first().click();
+  await page.locator('.chapter-tree').waitFor();
   assert.equal(await page.locator('svg line').count(), 4);
   assert.equal(await page.locator('[data-level-id="b"]').isEnabled(), true);
   assert.equal(await page.locator('[data-level-id="c"]').isDisabled(), true);

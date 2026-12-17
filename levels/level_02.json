@@ -76,11 +76,6 @@
       }
     ],
     "nextLevelId": "level_02_1",
-    "hints": [
-      "先看目标：我们要证明的是 Q。已知 h : P → Q（如果有 P 就能得到 Q）和 hp : P。",
-      "两步法：将 1 个空位的 apply 拖到目标 Q 右侧线路上，再把 h 拖入空位；新目标变成 P 后，再对其使用 exact hp。",
-      "一步法：也可以把 exact 切换为 2 个空位，拖到目标 Q 右侧线路上，依次填入 h 和 hp（对应 exact h hp）。"
-    ],
     "explanations": [
       {
         "methodId": "apply",

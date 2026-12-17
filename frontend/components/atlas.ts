@@ -29,7 +29,7 @@ export function bookSidebar(shell: HTMLElement, atlas: Atlas | undefined, colors
     pages.hidden = book !== "图鉴册";
     methods.hidden = book !== "方法册";
     tabButtons.forEach(button => button.setAttribute("aria-pressed", String(button.textContent === book)));
-    const label = `${content.hidden ? "展开" : "收起"}${book}`;
+    const label = `${shell.dataset.collapsed === "true" ? "展开" : "收起"}${book}`;
     toggle.setAttribute("aria-label", label);
     toggle.title = label;
   };
@@ -51,7 +51,9 @@ export function bookSidebar(shell: HTMLElement, atlas: Atlas | undefined, colors
   toggle.addEventListener("click", () => {
     const collapsed = shell.dataset.collapsed !== "true";
     shell.dataset.collapsed = String(collapsed);
-    content.hidden = collapsed;
+    if (collapsed && content.contains(document.activeElement)) toggle.focus({preventScroll: true});
+    content.inert = collapsed;
+    content.setAttribute("aria-hidden", String(collapsed));
     toggle.setAttribute("aria-expanded", String(!collapsed));
     updateBook();
   });
@@ -85,7 +87,10 @@ export function bookSidebar(shell: HTMLElement, atlas: Atlas | undefined, colors
   };
   showGroups();
   content.append(tabs, heading, pages, methods);
-  sidebar.append(content, toggle);
+  // Clip the book while its column opens or closes, without squeezing/reflowing its text.
+  const viewport = element("div", "atlas-book-viewport");
+  viewport.append(content);
+  sidebar.append(viewport, toggle);
   updateBook();
   return sidebar;
 }

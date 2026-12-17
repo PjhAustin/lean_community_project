@@ -1,5 +1,10 @@
 /** Centered chapter scrolling with bounded rubber-band edges and spring snap. */
-export function enableChapterCarousel(strip: HTMLElement, cards: HTMLButtonElement[], onCenter?: (index: number) => void): void {
+const ENTRY_RANGE_PX = 80;
+const SPRING_STIFFNESS = 180;
+const SPRING_DAMPING = 27;
+export function enableChapterCarousel(
+  strip: HTMLElement, cards: HTMLButtonElement[], onCenter?: (index: number) => void, initialIndex = 0,
+): {center: (index: number) => void; canEnter: (index: number) => boolean} | undefined {
   if (!cards.length) return;
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let position = 0;
@@ -10,6 +15,7 @@ export function enableChapterCarousel(strip: HTMLElement, cards: HTMLButtonEleme
   let suppressClickUntil = 0;
   let centers: number[] = [];
   let widths: number[] = [];
+  let snapTarget: number | undefined;
   let pointer: {id: number; x: number; y: number; start: number; moved: boolean; lastX: number; time: number; velocity: number} | null = null;
   const max = () => Math.max(0, strip.scrollWidth - strip.clientWidth);
   const measure = () => {
@@ -46,7 +52,8 @@ export function enableChapterCarousel(strip: HTMLElement, cards: HTMLButtonEleme
       : value > limit ? -(elastic ? rubber(value - limit) : value - limit) : 0;
     paint();
   };
-  const stop = () => {
+  const stop = (preserveTarget = false) => {
+    if (!preserveTarget) snapTarget = undefined;
     cancelAnimationFrame(frame);
     frame = 0;
     clearTimeout(settleTimer);
@@ -57,20 +64,23 @@ export function enableChapterCarousel(strip: HTMLElement, cards: HTMLButtonEleme
     let value = strip.scrollLeft - edge;
     let velocity = 0;
     let previous = performance.now();
+    snapTarget = index;
     strip.dataset.settling = "true";
     if (reducedMotion) {
+      snapTarget = undefined;
       apply(destination, false);
       strip.dataset.settling = "false";
       return;
     }
     const tick = (now: number) => {
-      if (!strip.isConnected) { frame = 0; return; }
+      if (!strip.isConnected) { frame = 0; snapTarget = undefined; return; }
       const dt = Math.min((now - previous) / 1000, 0.032);
       previous = now;
-      velocity += (-180 * (value - destination) - 27 * velocity) * dt;
+      velocity += (-SPRING_STIFFNESS * (value - destination) - SPRING_DAMPING * velocity) * dt;
       value += velocity * dt;
       if (Math.abs(value - destination) < 0.35 && Math.abs(velocity) < 4) {
         frame = 0;
+        snapTarget = undefined;
         apply(destination, false);
         strip.dataset.settling = "false";
         return;
@@ -87,7 +97,8 @@ export function enableChapterCarousel(strip: HTMLElement, cards: HTMLButtonEleme
 
   strip.addEventListener("pointerdown", event => {
     if (event.button !== 0 || pointer) return;
-    stop();
+    // A click freezes the spring; retain its target until the click fires.
+    stop(true);
     position = strip.scrollLeft - edge;
     suppressClickUntil = 0;
     pointer = {id: event.pointerId, x: event.clientX, y: event.clientY, start: position,
@@ -99,6 +110,7 @@ export function enableChapterCarousel(strip: HTMLElement, cards: HTMLButtonEleme
     const dy = event.clientY - pointer.y;
     if (!pointer.moved && Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(dy)) {
       pointer.moved = true;
+      snapTarget = undefined;
       strip.setPointerCapture(event.pointerId);
       strip.classList.add("is-dragging");
     }
@@ -177,19 +189,33 @@ export function enableChapterCarousel(strip: HTMLElement, cards: HTMLButtonEleme
     const index = cards.indexOf(event.target as HTMLButtonElement);
     if (index >= 0) snap(index);
   });
-  const resize = new ResizeObserver(() => {
+  const refresh = () => {
     if (!strip.isConnected) {
       if (initialized) { stop(); resize.disconnect(); }
       return;
     }
     if (!strip.clientWidth) return;
-    const index = Number(strip.dataset.centerIndex ?? 0);
+    const index = Number(strip.dataset.centerIndex ?? initialIndex);
     stop();
     measure();
     initialized = true;
     apply(target(Math.min(cards.length - 1, index)), false);
     strip.dataset.settling = "false";
-  });
+  };
+  const resize = new ResizeObserver(refresh);
   resize.observe(strip);
   for (const card of cards) resize.observe(card);
+  // Align the newly mounted cards before a returning screen is captured.
+  queueMicrotask(() => { if (strip.isConnected && !initialized) refresh(); });
+  return {
+    center: index => snap(Math.max(0, Math.min(cards.length - 1, index))),
+    canEnter: index => {
+      const card = cards[index];
+      if (!card || !initialized) return false;
+      const rect = card.getBoundingClientRect();
+      const middle = strip.getBoundingClientRect().left + strip.clientWidth / 2;
+      const distance = Math.abs(rect.left + rect.width / 2 - middle);
+      return distance < 1 || (snapTarget === index && distance <= ENTRY_RANGE_PX);
+    },
+  };
 }

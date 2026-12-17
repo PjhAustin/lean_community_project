@@ -32,6 +32,20 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   assert.ok(await scale(cards.nth(1)) > await scale(cards.nth(2)));
   await page.screenshot({path: out + '/centered-second.png', fullPage: true});
 
+  const clickVisibleCard = async index => {
+   const point = await cards.nth(index).evaluate(el => {
+    const r=el.getBoundingClientRect();
+    return {x:(Math.max(0,r.left)+Math.min(innerWidth,r.right))/2,y:r.top+r.height*.65};
+   });
+   await page.mouse.click(point.x,point.y);
+  };
+  await clickVisibleCard(0);
+  await settled(page,0);
+  assert.equal(await page.locator('.chapter-page').count(),1,'side card click centres it without entering');
+  await clickVisibleCard(1);
+  await settled(page,1);
+  assert.equal(await page.locator('.chapter-page').count(),1,'centring requires a second click to enter');
+
   let box = await cards.nth(1).boundingBox();
   const y = box.y + box.height / 2;
   await page.mouse.move(640, y);
@@ -71,6 +85,12 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   assert.match(await page.locator('h1').innerText(), /第 2 章/);
   assert.equal(await page.locator('.empty-chapter').isVisible(), true);
   assert.equal(await page.locator('.node-circle, .map-canvas-controls').count(), 0);
+  await page.getByRole('button',{name:'返回章节',exact:true}).click();
+  await settled(page,1);
+  assert.equal(await cards.nth(1).getAttribute('data-centered'),'true');
+  assert.equal(await page.locator('.chapter-position .current').evaluate(el=>Array.from(el.parentElement.children).indexOf(el)),1);
+  await page.waitForFunction(()=>!document.documentElement.hasAttribute('data-screen-motion'));
+  await page.screenshot({path:out+'/returned-second.png',fullPage:true});
   assert.deepEqual(errors, []);
 
   const context = await browser.newContext({viewport: {width: 375, height: 812}, hasTouch: true, isMobile: true});
@@ -93,6 +113,6 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   await reduced.locator('.chapter-strip').focus();
   await reduced.keyboard.press('End');
   await settled(reduced, 2);
-  console.log('Passed: centered enlargement, wheel and drag snap, resisted first/last edges with return, no accidental clicks, keyboard, responsive alignment, real touch swipe, reduced motion. Screenshots: ' + out);
+  console.log('Passed: side-card click only centres, centred click enters, return restores chapter 2, centered enlargement, wheel and drag snap, resisted first/last edges with return, no accidental clicks, keyboard, responsive alignment, real touch swipe, reduced motion. Screenshots: ' + out);
  } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -1,3 +1,4 @@
+import { sharedBackground } from "./components/shared-background.js";
 import { brandMark, icon } from "./components/graphics.js";
 import { getAtlas, getCatalog, getColors, getLevel, getLessonContent } from "./api.js";
 import { applyInterfaceColors } from "./color-resolver.js";
@@ -8,6 +9,7 @@ import { withAtlas } from "./components/atlas.js";
 import type { Chapter } from "./navigation-model.js";
 import { errorText } from "./presentation.js";
 import { provenLevelIds } from "./proof-memory.js";
+import { transitionView, type ViewMotion } from "./components/view-transition.js";
 
 const root = document.querySelector<HTMLElement>("#app");
 if (!root) throw new Error("Missing application root");
@@ -15,70 +17,82 @@ if (!root) throw new Error("Missing application root");
 interface HeaderMeta {
   backLabel?: string;
   onBack?: () => void;
-  position?: string;
   onReset?: () => void;
 }
 
 async function start(root: HTMLElement): Promise<void> {
+  const background = sharedBackground(root);
   try {
     const [catalog, colors] = await Promise.all([getCatalog(), getColors()]);
     applyInterfaceColors(colors);
     let viewVersion = 0;
+    let selectedChapterId = catalog.chapters[0]?.id;
     let activeLesson: AbortController | undefined;
 
-    const show = (content: HTMLElement, meta: HeaderMeta) => {
+    const show = (createContent: () => HTMLElement, meta: HeaderMeta, onShown?: () => void, motion: ViewMotion = "fade") => {
       activeLesson?.abort();
       activeLesson = undefined;
-      const header = element("header", "site-header");
-      const left = element("div", "header-left");
-      const brand = element("div", "brand", "Lean Logic");
-      brand.prepend(brandMark());
-      left.append(brand);
+      return transitionView(() => {
+        const content = createContent();
+        const header = element("header", "site-header");
+        const left = element("div", "header-left");
+        const brand = element("div", "brand", "Lean Logic");
+        brand.prepend(brandMark());
+        left.append(brand);
 
-      const right = element("div", "header-right");
-      if (meta.onReset) {
-        const resetBtn = element("button", "text-button header-reset-link", "重置");
-        resetBtn.prepend(icon("reset"));
-        resetBtn.type = "button";
-        resetBtn.addEventListener("click", meta.onReset);
-        right.append(resetBtn);
-      }
-      if (meta.onBack && meta.backLabel) {
-        const backBtn = element("button", "text-button", meta.backLabel);
-        backBtn.prepend(icon("back"));
-        backBtn.type = "button";
-        backBtn.addEventListener("click", meta.onBack);
-        right.append(backBtn);
-      } else if (meta.position) {
-        right.append(element("span", "lesson-label", meta.position));
-      }
+        const right = element("div", "header-right");
+        if (meta.onReset) {
+          const resetBtn = element("button", "text-button header-reset-link", "重置");
+          resetBtn.prepend(icon("reset"));
+          resetBtn.type = "button";
+          resetBtn.addEventListener("click", meta.onReset);
+          right.append(resetBtn);
+        }
+        if (meta.onBack && meta.backLabel) {
+          const backBtn = element("button", meta.backLabel === "返回章节" ? "text-button header-chapter-back" : "text-button", meta.backLabel);
+          backBtn.prepend(icon("back"));
+          backBtn.type = "button";
+          backBtn.addEventListener("click", meta.onBack);
+          right.append(backBtn);
+        }
 
-      header.append(left, right);
-      root.replaceChildren(header, content);
-      document.title = "Lean Logic";
-      window.scrollTo(0, 0);
+        header.append(left, right);
+        const isNavigation = content.matches(".chapter-page, .chapter-tree");
+        let homeScreen: HTMLElement | null = null;
+        if (isNavigation) {
+          const screen = element("div", "navigation-screen");
+          screen.append(content);
+          root.replaceChildren(header, screen);
+          if (content.matches(".chapter-page")) homeScreen = screen;
+        } else root.replaceChildren(header, content);
+        background.mount(homeScreen);
+        document.title = "Lean Logic";
+        window.scrollTo(0, 0);
+        onShown?.();
+      }, motion);
     };
 
-    const chapters = () => {
+    const chapters = (motion: ViewMotion = "fade") => {
       viewVersion++;
-      show(chapterSelector(catalog, tree), { position: "章节选择" });
+      return show(() => chapterSelector(catalog, chapter => tree(chapter, "down"), selectedChapterId), {}, undefined, motion);
     };
 
-    const tree = (chapter: Chapter) => {
+    const tree = (chapter: Chapter, motion: ViewMotion = "fade") => {
       viewVersion++;
+      selectedChapterId = chapter.id;
       const accessible = {
         ...catalog,
         completedLevelIds: [...new Set([...catalog.completedLevelIds, ...provenLevelIds()])],
       };
-      show(chapterTree(chapter, accessible, id => void lesson(id, chapter)), {
+      return show(() => chapterTree(chapter, accessible, id => void lesson(id, chapter)), {
         backLabel: "返回章节",
-        onBack: chapters,
-      });
+        onBack: () => chapters("up"),
+      }, undefined, motion);
     };
 
     const lesson = async (id: string, chapter: Chapter) => {
       const version = ++viewVersion;
-      show(element("main", "loading", "正在加载关卡…"), {
+      show(() => element("main", "loading", "正在加载关卡…"), {
         backLabel: "返回关卡树",
         onBack: () => tree(chapter),
       });
@@ -91,35 +105,37 @@ async function start(root: HTMLElement): Promise<void> {
         let resetHandler: (() => void) | null = null;
         const isLiveTree = level.kind === "tree" && level.tree?.engine === "lean";
         const lifecycle = new AbortController();
-        const lessonEl = lessonView(level, markdown, colors, nextId => void lesson(nextId, chapter), {
-          atlas,
-          signal: lifecycle.signal,
-          onNavigate: nextId => void lesson(nextId, chapter),
-          onRegisterReset: fn => {
-            resetHandler = fn;
-            if (lifecycle === activeLesson) root.querySelector<HTMLButtonElement>(".header-reset-link")?.removeAttribute("hidden");
-          },
-        });
+        await show(() => {
+          const lessonEl = lessonView(level, markdown, colors, nextId => void lesson(nextId, chapter), {
+            atlas,
+            signal: lifecycle.signal,
+            onNavigate: nextId => void lesson(nextId, chapter),
+            onRegisterReset: fn => {
+              resetHandler = fn;
+              if (lifecycle === activeLesson) root.querySelector<HTMLButtonElement>(".header-reset-link")?.removeAttribute("hidden");
+            },
+          });
 
-        const wrapped = isLiveTree ? lessonEl : withAtlas(lessonEl, atlas, colors, level);
-        show(wrapped, {
+          return isLiveTree ? lessonEl : withAtlas(lessonEl, atlas, colors, level);
+        }, {
           backLabel: "返回关卡树",
           onBack: () => tree(chapter),
           onReset: isLiveTree ? () => resetHandler?.() : undefined,
+        }, () => {
+          activeLesson = lifecycle;
+          if (!resetHandler) root.querySelector<HTMLButtonElement>(".header-reset-link")?.setAttribute("hidden", "");
+          document.title = `Lean Logic · ${level.title}`;
         });
-        activeLesson = lifecycle;
-        if (!resetHandler) root.querySelector<HTMLButtonElement>(".header-reset-link")?.setAttribute("hidden", "");
-        document.title = `Lean Logic · ${level.title}`;
       } catch (error) {
         if (version !== viewVersion) return;
-        show(element("main", "load-error", errorText(error)), {
+        show(() => element("main", "load-error", errorText(error)), {
           backLabel: "返回关卡树",
           onBack: () => tree(chapter),
         });
       }
     };
 
-    chapters();
+    await chapters();
   } catch (error) {
     const failure = element("main", "load-error");
     failure.setAttribute("role", "alert");

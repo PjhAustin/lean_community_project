@@ -89,7 +89,7 @@
 }
 .drag-ghost.is-snapped { opacity: .32; }
 .drag-ghost-meta { font-size: 12px; }
-.tree-feedback-row,.tree-feedback-left,.tree-controls-right,.completion-card,.completion-head,.completion-actions,.drawer-head {
+.tree-feedback-row,.tree-feedback-left,.tree-controls-right,.completion-card,.completion-head,.completion-actions {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
 }
 .tree-feedback-row { margin-top: 10px; justify-content: space-between; }
@@ -107,12 +107,11 @@
 .explain-title { display: block; margin-bottom: 3px; }
 .raw-diagnostic-details { margin-top: 8px; font-size: 13px; }
 .raw-diagnostic-details summary { cursor: pointer; }
-.completion-card,.drawer-head { justify-content: space-between; }
+.completion-card { justify-content: space-between; }
 .completion-icon { font-size: 24px; }
 .completion-title { font-size: 16px; }
 .tree-drawer { background: var(--surface); border: 1px solid var(--border); }
 .drawer-title { font-size: 16px; }
-.hints-list { padding-left: 20px; margin-block: 8px; }
 .muted-note,.empty-hint { color: var(--text-muted); font-size: 14px; }
 .info-diagnostic,.info-goal { margin-top: 10px; padding: 12px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 8px; }
 .info-goal { background: var(--surface-subtle); }

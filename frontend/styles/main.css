@@ -66,7 +66,6 @@ code, pre { font-family: var(--font-mono); }
 .brand { gap: 10px; font: bold 24px/1 Georgia, "Times New Roman", serif; letter-spacing: -.035em; }
 .brand-mark { width: 31px; height: 31px; }
 .header-right { gap: 14px; }
-.lesson-label { font-size: 14px; color: var(--text-muted); }
 .text-button, .check-button, .subtle-btn, .toolbar-btn {
   display: inline-flex; justify-content: center; gap: 7px; padding: 7px 12px;
   font-size: 14px; font-weight: 550; border-radius: 8px; line-height: 1.5;
@@ -77,6 +76,11 @@ code, pre { font-family: var(--font-mono); }
 .text-button:hover, .subtle-btn:not(:disabled):hover, .subtle-btn[aria-pressed=true] {
   background: var(--accent-soft); color: var(--accent-hover);
 }
+.site-header .header-chapter-back {
+  padding: 9px 16px; border: 1px solid var(--accent-border);
+  background: var(--accent-soft); color: var(--accent); font-weight: 700;
+}
+.site-header .header-chapter-back:hover { border-color: var(--accent); color: var(--accent-hover); }
 .subtle-btn:disabled { color: #8792a3; }
 .subtle-btn-icon { font-size: 20px; line-height: 1; width: 34px; }
 .toolbar-btn { background: var(--surface); border: 1px solid var(--border); }
@@ -92,7 +96,87 @@ code, pre { font-family: var(--font-mono); }
   .brand-mark { width: 24px; }
   .header-right { gap: 4px; }
   .site-header .text-button { padding: 8px 4px; font-size: 13px; gap: 4px; }
+  .site-header .header-chapter-back { padding: 8px 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* The header is captured separately and stays in place during chapter browsing. */
+.site-header { view-transition-name: stationary-header; }
+html[data-screen-motion]::view-transition-group(stationary-header) { animation: none; z-index: 1; }
+html[data-screen-motion]::view-transition-old(stationary-header) { animation: none; opacity: 0; }
+html[data-screen-motion]::view-transition-new(stationary-header) { animation: none; opacity: 1; mix-blend-mode: normal; }
+html[data-screen-motion]::view-transition-group(root) { animation: none; }
+html[data-screen-motion]::view-transition-old(root),
+html[data-screen-motion]::view-transition-new(root) {
+  clip-path: inset(var(--header) 0 0);
+  mix-blend-mode: normal;
+  animation-duration: 500ms;
+  animation-timing-function: cubic-bezier(.25,.8,.25,1);
+  animation-fill-mode: both;
+}
+html[data-screen-motion="down"]::view-transition-old(root) { animation-name: chapter-scroll-out; }
+html[data-screen-motion="down"]::view-transition-new(root) { animation-name: chapter-scroll-in; }
+html[data-screen-motion="up"]::view-transition-old(root) { animation-name: chapter-return-out; }
+html[data-screen-motion="up"]::view-transition-new(root) { animation-name: chapter-return-in; }
+@keyframes chapter-scroll-out {
+  from { transform: translateY(0); } to { transform: translateY(calc(-100dvh + var(--header))); }
+}
+@keyframes chapter-scroll-in {
+  from { transform: translateY(calc(100dvh - var(--header))); } to { transform: translateY(0); }
+}
+@keyframes chapter-return-out {
+  from { transform: translateY(0); } to { transform: translateY(calc(100dvh - var(--header))); }
+}
+@keyframes chapter-return-in {
+  from { transform: translateY(calc(-100dvh + var(--header))); } to { transform: translateY(0); }
+}
+
+/* Slide only the reading pane; its book sidebar and header remain stationary. */
+html[data-screen-motion="left"]::view-transition-group(stationary-sidebar) { animation: none; z-index: 1; }
+html[data-screen-motion="left"]::view-transition-old(stationary-sidebar) { animation: none; opacity: 0; }
+html[data-screen-motion="left"]::view-transition-new(stationary-sidebar) { animation: none; opacity: 1; mix-blend-mode: normal; }
+html[data-screen-motion="left"]::view-transition-group(root),
+html[data-screen-motion="left"]::view-transition-old(root),
+html[data-screen-motion="left"]::view-transition-new(root) {
+  clip-path: inset(var(--page-slide-top) var(--page-slide-right) var(--page-slide-bottom) var(--page-slide-left));
+}
+html[data-screen-motion="left"]::view-transition-old(root) { animation-name: tutorial-slide-out; animation-duration: 200ms; }
+html[data-screen-motion="left"]::view-transition-new(root) { animation-name: tutorial-slide-in; animation-duration: 200ms; }
+@keyframes tutorial-slide-out {
+  from { transform: translateX(0); } to { transform: translateX(calc(-1 * var(--page-slide-distance))); }
+}
+@keyframes tutorial-slide-in {
+  from { transform: translateX(var(--page-slide-distance)); } to { transform: translateX(0); }
+}
+
+.shared-background {
+  position: absolute; inset: 0; z-index: 0; overflow: hidden;
+  pointer-events: none; contain: strict;
+  background: radial-gradient(ellipse at 15% 30%, #eaf0ff80, transparent 55%),
+    radial-gradient(ellipse at 88% 75%, #e4f5ed70, transparent 55%), var(--bg);
+}
+.shared-background canvas { display: block; width: 100%; height: 100%; }
+#app { position: relative; z-index: 1; }
+.navigation-screen { position: relative; isolation: isolate; display: flow-root; min-height: calc(100svh - var(--header)); view-transition-name: navigation-content; }
+.navigation-screen > main { position: relative; z-index: 1; }
+.navigation-screen:has(.chapter-tree) { background: var(--bg); }
+
+/* Each screen carries its own background through the same slide; the header stays fixed. */
+html:is([data-screen-motion="down"], [data-screen-motion="up"])::view-transition-group(root) { z-index: 0; }
+html:is([data-screen-motion="down"], [data-screen-motion="up"])::view-transition-old(root),
+html:is([data-screen-motion="down"], [data-screen-motion="up"])::view-transition-new(root) { animation: none; opacity: 0; }
+html:is([data-screen-motion="down"], [data-screen-motion="up"])::view-transition-group(navigation-content) {
+  animation: none; z-index: 2; clip-path: inset(0);
+}
+html:is([data-screen-motion="down"], [data-screen-motion="up"])::view-transition-group(stationary-header) { z-index: 3; }
+html[data-screen-motion]::view-transition-old(navigation-content),
+html[data-screen-motion]::view-transition-new(navigation-content) {
+  mix-blend-mode: normal; animation-duration: 500ms;
+  animation-timing-function: cubic-bezier(.25,.8,.25,1); animation-fill-mode: both;
+}
+html[data-screen-motion="down"]::view-transition-old(navigation-content) { animation-name: chapter-scroll-out; }
+html[data-screen-motion="down"]::view-transition-new(navigation-content) { animation-name: chapter-scroll-in; }
+html[data-screen-motion="up"]::view-transition-old(navigation-content) { animation-name: chapter-return-out; }
+html[data-screen-motion="up"]::view-transition-new(navigation-content) { animation-name: chapter-return-in; }

@@ -13,7 +13,6 @@ const paths = {
   undo: "M10 5 4 11l6 6M4 11h10q6 0 6 7",
   redo: "m14 5 6 6-6 6m6-6H10q-6 0-6 7",
   fit: "M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5",
-  hints: "M9 17c0-4-4-4.5-4-9a7 7 0 0 1 14 0c0 4.5-4 5-4 9H9Zm1 4h4",
   info: "M5 7l5 5-5 5m8 0h6M2 3h20v18H2Z",
   lock: "M5 10h14v11H5zm3 0V7a4 4 0 1 1 8 0v3m-4 4v3",
   check: "m4 12 5 5L20 6",

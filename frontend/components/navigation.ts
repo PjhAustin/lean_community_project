@@ -7,7 +7,7 @@ import { element } from "./dom.js";
 import { markdownView } from "./markdown.js";
 import { enableChapterCarousel } from "./chapter-carousel.js";
 
-export function chapterSelector(catalog: Catalog, open: (chapter: Chapter) => void): HTMLElement {
+export function chapterSelector(catalog: Catalog, open: (chapter: Chapter) => void, initialChapterId?: string): HTMLElement {
   const main = element("main", "chapter-page");
   const header = element("div", "chapter-page-head");
   header.append(
@@ -43,13 +43,17 @@ export function chapterSelector(catalog: Catalog, open: (chapter: Chapter) => vo
     const arrow = element("span", "chapter-arrow");
     arrow.append(icon("forward"));
     card.append(cover, copy, arrow);
-    card.addEventListener("click", () => open(chapter));
     strip.append(card);
     cards.push(card);
   });
-  enableChapterCarousel(strip, cards, index => {
+  const initialIndex = Math.max(0, catalog.chapters.findIndex(chapter => chapter.id === initialChapterId));
+  const carousel = enableChapterCarousel(strip, cards, index => {
     Array.from(position.children).forEach((dot, i) => dot.classList.toggle("current", i === index));
-  });
+  }, initialIndex);
+  cards.forEach((card, index) => card.addEventListener("click", () => {
+    if (carousel?.canEnter(index)) open(catalog.chapters[index]!);
+    else carousel?.center(index);
+  }));
   main.append(strip, position);
   return main;
 }
@@ -78,7 +82,10 @@ export function chapterTree(chapter: Chapter, catalog: Catalog, enter: (id: stri
   const panel = element("aside", "introduction-panel");
   panel.setAttribute("aria-label", "关卡介绍");
   panel.setAttribute("aria-live", "polite");
-  panel.hidden = true;
+  panel.inert = true;
+  panel.setAttribute("aria-hidden", "true");
+  const panelViewport = element("div", "introduction-viewport");
+  panelViewport.append(panel);
 
   const viewport = element("div", "tree-viewport");
   viewport.setAttribute("aria-label", "关卡前置关系画布，可拖动平移和缩放");
@@ -93,7 +100,7 @@ export function chapterTree(chapter: Chapter, catalog: Catalog, enter: (id: stri
   const rows = new Set(points.map(point => point.y));
   const columns = Math.max(...Array.from(rows, y => points.filter(p => p.y === y).length));
   stage.style.minHeight = `${Math.max(360, rows.size * 155)}px`;
-  stage.style.minWidth = `${Math.max(320, (columns + 1) * 224)}px`;
+  stage.style.minWidth = `${Math.max(320, (columns + 1) * 260)}px`;
 
   // Interactive pan & zoom state for the level-map canvas
   let panX = 0;
@@ -138,7 +145,7 @@ export function chapterTree(chapter: Chapter, catalog: Catalog, enter: (id: stri
   const resetView = () => {
     centered = true;
     const spread = Math.max(...points.map(p => p.x)) - Math.min(...points.map(p => p.x));
-    const contentWidth = stage.offsetWidth * spread / 100 + 210;
+    const contentWidth = stage.offsetWidth * spread / 100 + 232;
     zoom = Math.min(1, viewport.clientWidth / contentWidth, viewport.clientHeight / stage.offsetHeight);
     panX = (viewport.clientWidth - stage.offsetWidth * zoom) / 2;
     panY = (viewport.clientHeight - stage.offsetHeight * zoom) / 2;
@@ -242,7 +249,8 @@ export function chapterTree(chapter: Chapter, catalog: Catalog, enter: (id: stri
   zoomInBtn.type = "button";
   zoomInBtn.setAttribute("aria-label", "放大关卡地图");
   zoomInBtn.addEventListener("click", () => setZoom(zoom + 0.15));
-  const resetBtn = element("button", "subtle-btn", "重置视角");
+  const resetBtn = element("button", "subtle-btn map-reset-view", "重置视角");
+  resetBtn.prepend(icon("fit"));
   resetBtn.type = "button";
   resetBtn.addEventListener("click", () => resetView());
   controls.append(zoomOutBtn, zoomReadout, zoomInBtn, resetBtn);
@@ -262,7 +270,8 @@ export function chapterTree(chapter: Chapter, catalog: Catalog, enter: (id: stri
         line.setAttribute(key, String(value));
       }
       line.setAttribute("vector-effect", "non-scaling-stroke");
-      if (nodeUnlocked) line.setAttribute("class", "edge-unlocked");
+      if (catalog.completedLevelIds.includes(node.id)) line.setAttribute("class", "edge-completed");
+      else if (nodeUnlocked) line.setAttribute("class", "edge-unlocked");
       else line.setAttribute("class", "edge-locked");
       svg.append(line);
     }
@@ -272,6 +281,15 @@ export function chapterTree(chapter: Chapter, catalog: Catalog, enter: (id: stri
   const nodeTitleMap = new Map(chapter.nodes.map(n => [n.id, n.title]));
   let selection = 0;
   const buttons: HTMLButtonElement[] = [];
+  const closeIntroduction = (button: HTMLButtonElement) => {
+    selection++;
+    panel.inert = true;
+    panel.setAttribute("aria-hidden", "true");
+    panel.setAttribute("aria-busy", "false");
+    workspace.classList.remove("has-introduction");
+    button.setAttribute("aria-pressed", "false");
+    button.focus({preventScroll: true});
+  };
 
   chapter.nodes.forEach((node, index) => {
     const position = positions.get(node.id)!;
@@ -313,20 +331,19 @@ export function chapterTree(chapter: Chapter, catalog: Catalog, enter: (id: stri
     buttons.push(button);
     button.addEventListener("click", async () => {
       if (!isAvailable(node, catalog.completedLevelIds)) return;
+      if (button.getAttribute("aria-pressed") === "true") {
+        closeIntroduction(button);
+        return;
+      }
       const current = ++selection;
       buttons.forEach(other => other.setAttribute("aria-pressed", String(other === button)));
-      panel.hidden = false;
+      panel.inert = false;
+      panel.setAttribute("aria-hidden", "false");
       workspace.classList.add("has-introduction");
       const close = element("button", "text-button", "关闭介绍");
       close.prepend(icon("close"));
       close.type = "button";
-      close.addEventListener("click", () => {
-        selection++;
-        panel.hidden = true;
-        workspace.classList.remove("has-introduction");
-        button.setAttribute("aria-pressed", "false");
-        button.focus();
-      });
+      close.addEventListener("click", () => closeIntroduction(button));
       panel.replaceChildren(close, element("p", "", "正在加载介绍…"));
       close.focus({preventScroll: true});
       panel.setAttribute("aria-busy", "true");
@@ -357,7 +374,9 @@ export function chapterTree(chapter: Chapter, catalog: Catalog, enter: (id: stri
   });
   resize.observe(viewport);
   viewport.append(stage, controls);
-  workspace.append(panel, viewport);
+  workspace.append(panelViewport, viewport);
   main.append(title, workspace);
+  // Fit after mounting, before the browser captures the incoming screen.
+  queueMicrotask(() => { if (viewport.isConnected) resetView(); });
   return main;
 }

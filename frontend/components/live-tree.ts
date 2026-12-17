@@ -63,9 +63,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
   let selectedCanvasNode: { targetId: string; slotIndex?: number } | null = null;
   let pendingUpstream: PendingUpstreamAction | null = null;
   let linkedHoverTarget: string | null = null;
-  const hintsList = exercise.hints ?? [];
-  let revealedHints = 0;
-  let activeDrawer: "hints" | "info" | null = null;
+  let activeDrawer: "info" | null = null;
   let initialState: TreeState | null = null;
   let guide: ReturnType<typeof proofGuide> | undefined;
   // Verified tutorial steps become the immutable baseline for this visit.
@@ -146,9 +144,8 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
   fitBtn.type = "button";
   fitBtn.addEventListener("click", () => fitCanvas());
 
-  const drawerBtns = new Map<"hints" | "info", HTMLButtonElement>();
-  const drawerSpecs: { key: "hints" | "info"; label: string }[] = [
-    { key: "hints", label: "提示" },
+  const drawerBtns = new Map<"info", HTMLButtonElement>();
+  const drawerSpecs: { key: "info"; label: string }[] = [
     { key: "info", label: "Lean Info" },
   ];
   for (const spec of drawerSpecs) {
@@ -180,7 +177,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
   const completionCard = element("div", "completion-card");
   completionCard.hidden = true;
 
-  // On-demand Drawer (Hints / Lean Info)
+  // On-demand Drawer (Lean Info)
   const drawerHost = element("div", "tree-drawer");
   drawerHost.hidden = true;
 
@@ -646,7 +643,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
     }
   };
 
-  // Render on-demand Drawer (Hints / Lean Info)
+  // Render on-demand Drawer (Lean Info)
   const renderDrawer = () => {
     if (!initialState) return;
     drawerBtns.forEach((btn, key) => btn.setAttribute("aria-pressed", String(key === activeDrawer)));
@@ -657,28 +654,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
     drawerHost.hidden = false;
     const state = current();
 
-    if (activeDrawer === "hints") {
-      const head = element("div", "drawer-head");
-      head.append(element("h3", "drawer-title", "分级提示"));
-      const revealBtn = element("button", "text-button", revealedHints >= hintsList.length ? "已显示全部提示" : `查看提示 (${revealedHints}/${hintsList.length})`);
-      revealBtn.type = "button";
-      revealBtn.disabled = revealedHints >= hintsList.length;
-      revealBtn.addEventListener("click", () => {
-        if (revealedHints < hintsList.length) { revealedHints++; renderDrawer(); }
-      });
-      head.append(revealBtn);
-      const body = element("div", "hints-body");
-      if (!hintsList.length) {
-        body.append(element("p", "muted-note", "本关暂无提示。"));
-      } else if (revealedHints === 0) {
-        body.append(element("p", "muted-note", "点击右上角按钮逐级展开提示。"));
-      } else {
-        const ol = element("ol", "hints-list");
-        for (let i = 0; i < revealedHints; i++) ol.append(element("li", "", hintsList[i]!));
-        body.append(ol);
-      }
-      drawerHost.replaceChildren(head, body);
-    } else if (activeDrawer === "info") {
+    if (activeDrawer === "info") {
       const wrap = element("div", "lean-info-panel-body");
       // Keep the completed commands on the tree only, including when Info was already open.
       if (!state.complete) {

@@ -5,6 +5,7 @@ import { markdownView } from "./markdown.js";
 import { treeExerciseView, codeExerciseView } from "./proof-exercises.js";
 import { codeWorkspace } from "./code-workspace.js";
 import { tutorialView } from "./tutorial.js";
+import { transitionView } from "./view-transition.js";
 
 export interface LessonViewOptions {
   atlas?: Atlas;
@@ -57,8 +58,10 @@ export function lessonView(
   if (level.introduction) {
     main.dataset.phase = "introduction";
     const intro = tutorialView(level.introduction, colors, () => {
-      renderExercise();
-      window.scrollTo(0, 0);
+      void transitionView(() => {
+        renderExercise();
+        window.scrollTo(0, 0);
+      });
     }, options?.signal);
     if (level.tree?.engine === "lean" && options?.atlas) {
       main.append(withAtlas(intro, options.atlas, colors, level));

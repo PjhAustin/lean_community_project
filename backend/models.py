@@ -66,7 +66,6 @@ class ProofGuideStep(Model):
 
 class TreeExercise(Model):
     guide: list[ProofGuideStep] = Field(default_factory=list)
-    hints: list[str] = Field(default_factory=list)
     explanations: list[TreeExplanation] = Field(default_factory=list)
     nextLabel: str | None = None
     prompt: str

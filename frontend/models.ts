@@ -34,7 +34,6 @@ export interface ProofGuideStep {
 
 export interface TreeExercise {
   guide?: ProofGuideStep[];
-  hints?: string[];
   explanations?: TreeExplanation[];
   nextLabel?: string | null;
   prompt: string;

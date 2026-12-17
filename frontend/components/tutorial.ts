@@ -3,6 +3,7 @@ import type { Colors, Tutorial } from "../models.js";
 import { categoryColor, moduleColor } from "../color-resolver.js";
 import { element } from "./dom.js";
 import { markdownView } from "./markdown.js";
+import { transitionView } from "./view-transition.js";
 
 let diagramSequence = 0;
 const ARROW_TIP_GAP = 8;
@@ -208,15 +209,19 @@ export function tutorialView(tutorial: Tutorial, colors: Colors, onComplete?: ()
     next.addEventListener("click", () => {
       if (page.flipIds.some(id => !opened.has(id))) return;
       if (pageIndex < tutorial.pages.length - 1) {
-        pageIndex++;
-        render();
-        window.scrollTo(0, 0);
-        root.querySelector<HTMLElement>("h1")?.focus({preventScroll: true});
+        void transitionView(() => {
+          pageIndex++;
+          render();
+          window.scrollTo(0, 0);
+          root.querySelector<HTMLElement>("h1")?.focus({preventScroll: true});
+        }, "left", root);
       } else { observer?.disconnect(); onComplete?.(); }
     });
     const sectionTitle = tutorial.title ? element("p", "tutorial-section-title", tutorial.title) : null;
     root.replaceChildren(...(sectionTitle ? [sectionTitle] : []), heading, prose, viewport, ...(conversion ? [conversion] : []), footer);
     sync();
+    // Draw links and align the first card before the next-page snapshot is taken.
+    queueMicrotask(draw);
   };
   render();
   return root;

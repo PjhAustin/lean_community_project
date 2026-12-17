@@ -33,7 +33,7 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   assert.deepEqual(await atlas.locator('.atlas-entry').evaluateAll(items => items.map(el => getComputedStyle(el).backgroundColor)), ['rgb(219, 234, 254)', 'rgb(253, 231, 174)']);
   await page.screenshot({ path: output + '/tutorial.png', fullPage: true });
   await atlas.getByRole('button', { name: '收起图鉴册' }).click();
-  assert.equal(await atlas.locator('.atlas-content').isVisible(), false);
+  await atlas.locator('.atlas-content').waitFor({state:'hidden'});
   await atlas.getByRole('button', { name: '展开图鉴册' }).click();
   assert.equal(await atlas.locator('.atlas-entry').count(), 2);
   await page.setViewportSize({ width: 375, height: 812 });
