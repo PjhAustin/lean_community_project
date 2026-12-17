@@ -1,3 +1,4 @@
+import { guideMotion } from "./guide-motion.js";
 import { placeGuide } from "./guide-layout.js";
 import {element} from "./dom.js";
 import {markdownView} from "./markdown.js";
@@ -20,15 +21,16 @@ export function proofGuide<S extends SpotlightStep>(steps: S[], targets: (focus:
   overlay.dataset.kind = options.kind ?? 'tree';
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
-  const mask = document.createElementNS(ns, 'path');
-  mask.setAttribute('fill-rule', 'evenodd');
-  svg.append(mask);
+  svg.setAttribute("aria-hidden", "true");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const panel = element('section', 'proof-guide-panel');
+  const motion = guideMotion(svg, panel, reduced);
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-label', options.label ?? '第一次证明引导');
   panel.tabIndex = -1;
   const count = element('p', 'proof-guide-count');
   const text = element('div', 'proof-guide-text');
+  text.setAttribute('aria-live', 'polite');
   const feedback = element('p', 'proof-guide-feedback');
   feedback.setAttribute('role','status');
   feedback.hidden = true;
@@ -41,7 +43,7 @@ export function proofGuide<S extends SpotlightStep>(steps: S[], targets: (focus:
   const step = () => steps[index]!;
   const holes = () => targets(step().focus).filter(el => el.isConnected);
   const inside = (target: EventTarget | null) => target instanceof Node && (panel.contains(target) || holes().some(el => el.contains(target)));
-  const update = () => {
+  const update = (previous?: DOMRect) => {
     frame = 0;
     if (!active) return;
     const width = overlay.clientWidth, height = overlay.clientHeight;
@@ -67,11 +69,6 @@ export function proofGuide<S extends SpotlightStep>(steps: S[], targets: (focus:
       }
       return area;
     }).filter(r => r.right > r.x && r.bottom > r.y);
-    const frames = rectangles.map(({x,y,right,bottom}) => {
-      const r = Math.min(10, (right-x)/2, (bottom-y)/2);
-      return `M${x+r} ${y}H${right-r}Q${right} ${y} ${right} ${y+r}V${bottom-r}Q${right} ${bottom} ${right-r} ${bottom}H${x+r}Q${x} ${bottom} ${x} ${bottom-r}V${y+r}Q${x} ${y} ${x+r} ${y}Z`;
-    });
-    mask.setAttribute('d', `M0 0H${width}V${height}H0Z` + frames.join(''));
     const measure = (panelWidth: number) => {
       panel.style.width = `${panelWidth}px`;
       const heightNeeded = panel.offsetHeight;
@@ -88,13 +85,18 @@ export function proofGuide<S extends SpotlightStep>(steps: S[], targets: (focus:
     panel.style.maxHeight = `${layout.maxHeight}px`;
     panel.style.left = `${layout.left}px`;
     panel.style.top = `${layout.top}px`;
+    motion.update(width, height, rectangles, previous);
   };
-  const schedule = () => {if (active && !frame) frame = requestAnimationFrame(update);};
+  const schedule = () => {if (active && !frame) frame = requestAnimationFrame(() => update());};
   const observer = new ResizeObserver(schedule);
   const mutations = new MutationObserver(schedule);
   const show = () => {
+    // Start from the visible position even if the previous move was interrupted.
+    const previous = index > 0 ? panel.getBoundingClientRect() : undefined;
+    cancelAnimationFrame(frame);
     overlay.dataset.step = String(index+1);
     count.textContent = `${index+1} / ${steps.length}`;
+    count.style.setProperty("--progress", String((index+1) / steps.length));
     text.replaceChildren(markdownView(step().text));
     feedback.textContent = ""; feedback.hidden = true;
     next.hidden = step().advance !== 'next';
@@ -107,7 +109,7 @@ export function proofGuide<S extends SpotlightStep>(steps: S[], targets: (focus:
       target.scrollIntoView({block: "nearest", inline: "nearest"});
     }
     panel.scrollTop = 0;
-    update();
+    update(previous);
     const focusTarget = step().advance === "click_method" ? targets[0] : null;
     (focusTarget ?? (next.hidden ? panel : next)).focus({preventScroll: true});
   };
@@ -133,7 +135,10 @@ export function proofGuide<S extends SpotlightStep>(steps: S[], targets: (focus:
     if (!active) return;
     active = false;
     cancelAnimationFrame(frame);
+    motion.stop();
     observer.disconnect(); mutations.disconnect();
+    observedRoot?.removeEventListener("animationend", schedule);
+    observedRoot?.removeEventListener("animationcancel", schedule);
     window.removeEventListener('pointerdown', blockOutside, true);
     window.removeEventListener('click', blockOutside, true);
     window.removeEventListener('resize', schedule);
@@ -150,7 +155,12 @@ export function proofGuide<S extends SpotlightStep>(steps: S[], targets: (focus:
   window.addEventListener('focusin', focus, true);
   window.addEventListener('keydown', keyboard, true);
   const observedRoot = options.observeRoot ?? document.querySelector('.live-tree');
-  if (observedRoot) mutations.observe(observedRoot, {childList:true,subtree:true,attributes:true,attributeFilter:['style', 'hidden']});
+  if (observedRoot) {
+    mutations.observe(observedRoot, {childList:true,subtree:true,attributes:true,attributeFilter:['style', 'hidden']});
+    // The entering goal uses a CSS transform, which ResizeObserver cannot see.
+    observedRoot.addEventListener("animationend", schedule);
+    observedRoot.addEventListener("animationcancel", schedule);
+  }
   signal?.addEventListener('abort', done, {once:true});
   show();
   return {
