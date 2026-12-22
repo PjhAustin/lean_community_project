@@ -164,7 +164,7 @@ export class PointerDragManager {
     const code = document.createElement("code");
     code.textContent = payload.label;
     ghost.append(code);
-    if (payload.kind === "tactic") {
+    if (payload.kind === "tactic" && payload.arity > 0) {
       const badge = document.createElement("span");
       badge.className = "drag-ghost-meta";
       badge.textContent = `${payload.arity} 槽`;

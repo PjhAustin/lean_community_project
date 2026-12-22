@@ -104,6 +104,7 @@
   grid-row: span 2; border-radius: 50%; width: 48px; height: 48px;
   font: 650 18px var(--font-mono); background: var(--surface-subtle); color: var(--text-muted);
 }
+.node-circle-compact { font-size: 13px; padding: 0; white-space: nowrap; }
 .node-circle::after { position: absolute; inset: 0; content: ""; border-radius: 15px; }
 .node-circle:focus-visible { outline: none; }
 .tree-node:has(.node-circle:enabled:hover) { border-color: var(--node-ink); box-shadow: 0 6px 18px #19263b12; }

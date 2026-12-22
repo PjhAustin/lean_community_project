@@ -8,7 +8,7 @@ import { lessonView } from "./components/lesson.js";
 import { withAtlas } from "./components/atlas.js";
 import type { Chapter } from "./navigation-model.js";
 import { errorText } from "./presentation.js";
-import { provenLevelIds } from "./proof-memory.js";
+import { pendingPractice, provenLevelIds } from "./proof-memory.js";
 import { transitionView, type ViewMotion } from "./components/view-transition.js";
 
 const root = document.querySelector<HTMLElement>("#app");
@@ -98,7 +98,7 @@ async function start(root: HTMLElement): Promise<void> {
       });
 
       try {
-        const [level, atlas] = await Promise.all([getLevel(id), getAtlas()]);
+        const [level, atlas] = await Promise.all([getLevel(pendingPractice(id) ?? id), getAtlas()]);
         const markdown = level.kind === "markdown" ? await getLessonContent(id) : null;
         if (version !== viewVersion) return;
 

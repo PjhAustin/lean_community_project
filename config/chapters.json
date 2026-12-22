@@ -20,8 +20,13 @@
     {
       "id": "chapter_03",
       "title": "第 3 章",
-      "description": "",
-      "nodes": []
+      "description": "认识蕴含与假设",
+      "nodes": [
+        { "id": "level_03_1", "title": "重新认识蕴含", "label": "3.1", "prerequisites": [] },
+        { "id": "level_03_1_1", "title": "第 3.1.1 关：用代码证明 P → Q", "label": "3.1.1", "prerequisites": ["level_03_1"], "rightOf": "level_03_1" },
+        { "id": "level_03_2", "title": "引入假设（intro）", "label": "3.2", "prerequisites": ["level_03_1"] },
+        { "id": "level_03_3", "title": "连续引入多个假设", "label": "3.3", "prerequisites": ["level_03_2"] }
+      ]
     }
   ]
 }

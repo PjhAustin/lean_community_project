@@ -1,0 +1,301 @@
+{
+  "id": "level_03_1",
+  "title": "重新认识蕴含",
+  "kind": "tree",
+  "contexts": [
+    {
+      "id": "implication",
+      "bindings": [
+        {
+          "name": "P",
+          "type": "Prop"
+        },
+        {
+          "name": "Q",
+          "type": "Prop"
+        },
+        {
+          "name": "h",
+          "type": "P → Q"
+        },
+        {
+          "name": "hp",
+          "type": "P"
+        }
+      ]
+    },
+    {
+      "id": "goal",
+      "bindings": [
+        {
+          "name": "P",
+          "type": "Prop"
+        },
+        {
+          "name": "Q",
+          "type": "Prop"
+        },
+        {
+          "name": "h",
+          "type": "P → Q"
+        }
+      ]
+    }
+  ],
+  "tree": {
+    "engine": "lean",
+    "goalVisualTypeKey": "prop",
+    "prompt": "已知 h : P → Q。请证明 P → Q。",
+    "contextId": "goal",
+    "rootGoal": {
+      "id": "root",
+      "expression": "P → Q"
+    },
+    "methods": [
+      {
+        "id": "apply",
+        "label": "apply",
+        "kind": "tactic",
+        "operation": "apply",
+        "codeExamples": [
+          "apply h"
+        ]
+      },
+      {
+        "id": "exact",
+        "label": "exact",
+        "kind": "tactic",
+        "operation": "exact",
+        "codeExamples": [
+          "exact h"
+        ]
+      },
+      {
+        "id": "h",
+        "label": "h",
+        "kind": "term",
+        "expression": "h",
+        "codeExamples": [
+          "h : P → Q"
+        ]
+      }
+    ],
+    "nextLevelId": "level_03_1_1",
+    "nextLabel": "进入第 3.1.1 关",
+    "guide": [
+      {
+        "text": "这一次，我们要证明的是整个 P → Q。",
+        "focus": "current_goal",
+        "advance": "next"
+      },
+      {
+        "text": "看看 h 冒号右边的命题。它和目标完全相同，能直接把这个证明交给 Lean 吗？",
+        "focus": "implication",
+        "advance": "next"
+      }
+    ]
+  },
+  "introduction": {
+    "title": "重新认识蕴含 · Implication",
+    "columns": 6,
+    "diagramLabel": "箭头从证明指向它所证明的命题，从命题指向 Prop。",
+    "cards": [
+      {
+        "id": "prop",
+        "name": "Prop",
+        "expression": "Prop",
+        "type": "Type",
+        "category": "type",
+        "contextId": "implication",
+        "checkTarget": "Prop",
+        "checkable": false,
+        "front": "Prop",
+        "row": 1,
+        "column": 3,
+        "description": "",
+        "examples": "",
+        "note": "",
+        "visualTypeKey": "prop"
+      },
+      {
+        "id": "proposition_p",
+        "name": "P",
+        "expression": "P : Prop",
+        "type": "Prop",
+        "category": "proposition",
+        "contextId": "implication",
+        "checkTarget": "P",
+        "checkable": false,
+        "front": "P: Prop",
+        "row": 2,
+        "column": 1,
+        "description": "",
+        "examples": "",
+        "note": "",
+        "colorSourceId": "prop"
+      },
+      {
+        "id": "proposition_q",
+        "name": "Q",
+        "expression": "Q : Prop",
+        "type": "Prop",
+        "category": "proposition",
+        "contextId": "implication",
+        "checkTarget": "Q",
+        "checkable": false,
+        "front": "Q: Prop",
+        "row": 2,
+        "column": 5,
+        "description": "",
+        "examples": "",
+        "note": "",
+        "colorSourceId": "prop"
+      },
+      {
+        "id": "proof_hp",
+        "name": "hp",
+        "expression": "hp : P",
+        "type": "P",
+        "category": "proof",
+        "contextId": "implication",
+        "checkTarget": "hp",
+        "checkable": false,
+        "front": "hp : P",
+        "row": 3,
+        "column": 1,
+        "description": "hp 是命题 P 的一个证明。",
+        "examples": "",
+        "note": ""
+      },
+      {
+        "id": "implication",
+        "name": "P → Q",
+        "expression": "(P → Q) : Prop",
+        "type": "Prop",
+        "category": "proposition",
+        "contextId": "implication",
+        "checkTarget": "P → Q",
+        "checkable": false,
+        "front": "P → Q",
+        "row": 2,
+        "column": 3,
+        "description": "事实上，和 P、Q 一样，P → Q 也是命题家族中的一份子。",
+        "examples": "",
+        "note": "它表示「如果 P 成立，那么 Q 成立」。",
+        "colorSourceId": "prop"
+      },
+      {
+        "id": "proof_h",
+        "name": "h",
+        "expression": "h : P → Q",
+        "type": "P → Q",
+        "category": "proof",
+        "contextId": "implication",
+        "checkTarget": "h",
+        "checkable": false,
+        "front": "h : P → Q",
+        "row": 3,
+        "column": 3,
+        "description": "同样地，h 是命题 P → Q 的一个证明。",
+        "examples": "",
+        "note": ""
+      }
+    ],
+    "edges": [
+      {
+        "fromId": "proposition_p",
+        "toId": "prop"
+      },
+      {
+        "fromId": "proposition_q",
+        "toId": "prop"
+      },
+      {
+        "fromId": "proof_hp",
+        "toId": "proposition_p"
+      },
+      {
+        "fromId": "implication",
+        "toId": "prop"
+      },
+      {
+        "fromId": "proof_h",
+        "toId": "implication"
+      }
+    ],
+    "pages": [
+      {
+        "title": "还记得命题吗？",
+        "paragraphs": [
+          "在前两章中，我们初步认识了蕴含，也学习了如何使用 `apply` 和 `exact`，利用已有的条件完成证明。",
+          "这一章，我们将进一步理解蕴含和假设，并应用所学的知识解决一些更困难的问题。",
+          "还记得第一章中我们学习的内容吗？下图中的 `P : Prop` 和 `Q : Prop` 表示 P 和 Q 都是命题。"
+        ],
+        "visibleIds": [
+          "prop",
+          "proposition_p",
+          "proposition_q"
+        ],
+        "flipIds": [],
+        "buttonLabel": "下一页"
+      },
+      {
+        "title": "P → Q 究竟是什么？",
+        "paragraphs": [
+          "在之前的证明中，我们经常会遇到这样的推理规则。",
+          "`h : P → Q`",
+          "当我们拥有 P 的证明时，就可以利用 h 得到 Q 的证明。",
+          "但是，你有没有想过，**P → Q 究竟是什么？**"
+        ],
+        "visibleIds": [
+          "prop",
+          "proposition_p",
+          "proposition_q",
+          "implication"
+        ],
+        "flipIds": [
+          "implication"
+        ],
+        "buttonLabel": "下一页"
+      },
+      {
+        "title": "谁证明了 P → Q？",
+        "paragraphs": [
+          "既然它也是一个命题，那么它自然也可以拥有自己的证明。",
+          "还记得吗？先看看 `hp : P`，再和 `h : P → Q` 比一比。"
+        ],
+        "visibleIds": [
+          "prop",
+          "proposition_p",
+          "proposition_q",
+          "implication",
+          "proof_hp",
+          "proof_h"
+        ],
+        "flipIds": [
+          "proof_hp",
+          "proof_h"
+        ],
+        "buttonLabel": "下一页"
+      },
+      {
+        "title": "从推理规则到证明目标",
+        "paragraphs": [
+          "原来，我们之前一直使用的推理规则 `h`，本身就是一个蕴含命题的证明！",
+          "那么，既然蕴含也是一个命题，它能不能成为我们需要证明的目标呢？",
+          "让我们来试试看。"
+        ],
+        "visibleIds": [
+          "prop",
+          "proposition_p",
+          "proposition_q",
+          "implication",
+          "proof_hp",
+          "proof_h"
+        ],
+        "flipIds": [],
+        "buttonLabel": "进入证明操作"
+      }
+    ]
+  }
+}

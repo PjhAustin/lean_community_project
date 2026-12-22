@@ -27,8 +27,8 @@
 .read-only-tree .proof-context { margin: 14px 0 22px; }
 .read-only-tree .live-proof-board { padding: 30px 10px; min-height: 205px; overflow: auto; }
 .read-only-tree .live-proof-board > .proof-branch { margin-inline: auto; width: max-content; }
-.read-only-tree .proof-goal { width: 55px; min-height: 54px; }
-.read-only-tree .goal-expression { font-size: 19px; }
+.read-only-tree .proof-goal { flex: none; width: max-content; min-width: 55px; min-height: 54px; }
+.read-only-tree .goal-expression { white-space: nowrap; font-size: 19px; }
 .read-only-tree .proof-method { width: 120px; padding: 10px; }
 .read-only-tree .installed-method-head { flex-wrap: wrap; gap: 3px; }
 .read-only-tree .installed-method-name { font-size: 14px; }
@@ -39,7 +39,7 @@
 .read-only-arity { font-size: 11px; color: #3d5577; }
 @container (max-width: 485px) {
   .read-only-tree .proof-method { width: 95px; }
-  .read-only-tree .proof-goal { width: 41px; }
+  .read-only-tree .proof-goal { min-width: 41px; }
   .read-only-tree .proof-link { width: 14px; }
   .read-only-tree .proof-children { --arm: 7px; }
 }

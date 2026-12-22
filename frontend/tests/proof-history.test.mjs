@@ -151,3 +151,40 @@ test('leaving a lesson removes shortcuts and drag listeners immediately', t => {
   }
   assert.equal(calls, 3);
 });
+
+test('3.2 exposes hp only in the introduced context and keeps it on guided reset', async () => {
+  const { visibleProofMethods } = await import('../dist/components/method-book.js');
+  const { tree } = JSON.parse(readFileSync(new URL('../../levels/level_03_2.json', import.meta.url)));
+  const history = new ProofHistory();
+  const root = { id: 'root', context: 'P : Prop', expression: 'P → P', open: true };
+  const initial = { steps: [], nodes: [root] };
+  const introduced = {
+    steps: [{targetId: 'root', methodId: 'intro', arguments: ['hp']}],
+    nodes: [{...root, open: false}, {id: 'goal_1', context: 'P : Prop\nhp : P', expression: 'P', open: true}],
+  };
+  const visible = () => [...visibleProofMethods(tree.methods, history.current().state.nodes.at(-1).context)];
+  history.reset(initial);
+  assert.deepEqual(visible(), ['intro', 'exact']);
+  history.push(initial, new Map([['root', {methodId: 'intro', slots: ['hp']}]]));
+  assert.deepEqual(visible(), ['intro', 'exact']);
+  history.replaceCurrent(introduced, new Map());
+  assert.deepEqual(visible(), ['exact', 'hp']);
+  history.reset(introduced);
+  history.push(introduced, new Map([['goal_1', {methodId: 'exact', slots: [null]}]]));
+  history.undo();
+  assert.equal(history.canUndo(), false);
+  assert.deepEqual(visible(), ['exact', 'hp']);
+  history.reset(initial);
+  assert.deepEqual(visible(), ['intro', 'exact']);
+});
+
+test('3.3 shows one intro at a time and keeps both proofs for the final choice', async () => {
+  const { visibleProofMethods } = await import('../dist/components/method-book.js');
+  for (const id of ['level_03_3', 'level_03_3_practice']) {
+    const { tree } = JSON.parse(readFileSync(new URL(`../../levels/${id}.json`, import.meta.url)));
+    const visible = context => [...visibleProofMethods(tree.methods, context)];
+    assert.deepEqual(visible('P Q : Prop'), ['intro', 'exact']);
+    assert.deepEqual(visible('P Q : Prop\nhp : P'), ['intro_q', 'exact', 'hp']);
+    assert.deepEqual(visible('P Q : Prop\nhp : P\nhq : Q'), ['exact', 'hp', 'hq']);
+  }
+});

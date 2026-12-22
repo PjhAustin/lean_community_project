@@ -31,9 +31,16 @@ def check_tree(level: Level, steps: list[ProofStep], lean: LeanInterface) -> dic
         raise InvalidTreeAction("证明执行器尚未配置。")
     methods = {m.id: m for m in exercise.methods}
     commands = []
+    # Match the sequence of preset names shown in the method book.
+    intro_names = iter(m.introduces for m in exercise.methods if m.operation == "intro")
     # Only registered tactic and term IDs become code; never caller source.
     for step in steps:
         method = methods.get(step.methodId)
+        if method and method.operation == "intro":
+            if not method.introduces or step.arguments != [method.introduces] or next(intro_names, None) != method.introduces:
+                raise InvalidTreeAction("请使用本关指定的假设名。")
+            commands.append("intro " + method.introduces)
+            continue
         if method is None or method.kind != "tactic" or method.operation not in ("apply", "exact"):
             raise InvalidTreeAction("不是本关可用的证明方法。")
         if len(step.arguments) not in (1, 2):

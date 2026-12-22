@@ -20,3 +20,16 @@ test('editing a proof removes its temporary availability', () => {
   assert.equal(getProof('test'), undefined);
   assert.ok(!provenLevelIds().includes('test'));
 });
+
+test('a two-part lesson resumes its practice and requires both proofs for completion', async () => {
+  const {pendingPractice} = await import('../dist/proof-memory.js');
+  rememberProof('guided', [], 'independent');
+  assert.equal(pendingPractice('guided'), 'independent');
+  assert.ok(!provenLevelIds().includes('guided'));
+  rememberProof('independent', []);
+  assert.equal(pendingPractice('guided'), undefined);
+  assert.ok(provenLevelIds().includes('guided'));
+  forgetProof('independent');
+  assert.equal(pendingPractice('guided'), 'independent');
+  forgetProof('guided');
+});

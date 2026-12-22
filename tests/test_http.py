@@ -115,11 +115,42 @@ class HTTPTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(status, 200)
         self.assertIn("--color-text", css)
 
+    async def test_implication_as_goal(self):
+        path = "/api/levels/level_03_1"
+        status, intro = await exchange("GET", path + "/introduction")
+        self.assertEqual(status, 200)
+        self.assertIn("重新认识蕴含", intro)
+        status, level = await exchange("GET", path)
+        self.assertEqual(status, 200)
+        pages = level["introduction"]["pages"]
+        self.assertEqual([p["flipIds"] for p in pages], [[], ["implication"], ["proof_hp", "proof_h"], []])
+        status, state = await exchange("GET", path + "/tree/state")
+        self.assertEqual(status, 200)
+        goal = state["nodes"][0]
+        self.assertEqual(goal["expression"], "P → Q")
+        self.assertIn("h : P → Q", goal["context"])
+        self.assertNotIn("hp :", goal["context"])
+        status, result = await exchange("POST", path + "/tree/apply", {
+            "targetId": goal["id"], "methodId": "exact", "arguments": ["h"], "steps": [],
+        })
+        self.assertEqual(status, 200)
+        self.assertTrue(result["complete"])
+        self.assertNotIn("sorry", result["source"])
+
     async def test_chapters_and_markdown_introduction(self):
         status, catalog = await exchange("GET", "/api/chapters")
         self.assertEqual(status, 200)
         self.assertEqual(len(catalog["chapters"]), 3)
-        self.assertEqual([chapter["nodes"] for chapter in catalog["chapters"][1:]], [[], []])
+        self.assertEqual(catalog["chapters"][1]["nodes"], [])
+        first = catalog["chapters"][2]["nodes"][0]
+        self.assertEqual((first["id"], first["label"], first["prerequisites"]), ("level_03_1", "3.1", []))
+        practice = catalog["chapters"][2]["nodes"][1]
+        self.assertEqual((practice["id"], practice["label"]), ("level_03_1_1", "3.1.1"))
+        self.assertEqual(practice["prerequisites"], [first["id"]])
+        self.assertEqual(practice["rightOf"], first["id"])
+        intro = catalog["chapters"][2]["nodes"][2]
+        self.assertEqual((intro["id"], intro["label"]), ("level_03_2", "3.2"))
+        self.assertEqual(intro["prerequisites"], [first["id"]])
         self.assertEqual(catalog["completedLevelIds"], ["level_01"])
         self.assertEqual(catalog["chapters"][0]["nodes"][0]["prerequisites"], [])
         self.assertEqual(catalog["chapters"][0]["nodes"][1]["prerequisites"], ["level_01"])

@@ -303,7 +303,9 @@ export function chapterTree(chapter: Chapter, catalog: Catalog, enter: (id: stri
     wrapper.style.left = `${position.x}%`;
     wrapper.style.top = `${position.y}%`;
 
-    const button = element("button", "node-circle", node.label ?? String(index + 1));
+    const number = node.label ?? String(index + 1);
+    const button = element("button", "node-circle", number);
+    if (number.length > 3) button.classList.add("node-circle-compact");
     button.type = "button";
     button.dataset.levelId = node.id;
     button.dataset.status = statusKey;

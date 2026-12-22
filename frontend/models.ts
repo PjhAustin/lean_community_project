@@ -16,7 +16,8 @@ export interface GameModule {
 
 export interface ProofMethod {
   id: string; label: string; kind: "tactic" | "term";
-  operation: "apply" | "exact" | null; expression: string | null;
+  introduces?: string | null;
+  operation: "apply" | "exact" | "intro" | null; expression: string | null;
   codeExamples: string[];
 }
 export interface TreeExplanation {
@@ -28,11 +29,13 @@ export interface TreeExplanation {
 
 export interface ProofGuideStep {
   text: string;
-  focus: "none" | "propositions" | "implication" | "proof" | "apply" | "apply_h" | "current_goal";
-  advance: "next" | "drop_apply" | "drop_h";
+  focus: "none" | "propositions" | "implication" | "proof" | "apply" | "apply_h" | "current_goal" | "intro" | "assumption" | "assumptions";
+  advance: "next" | "drop_apply" | "drop_h" | "drop_intro";
 }
 
 export interface TreeExercise {
+  practiceLevelId?: string | null;
+  completionNote?: string | null;
   guide?: ProofGuideStep[];
   explanations?: TreeExplanation[];
   nextLabel?: string | null;

@@ -85,11 +85,23 @@ def load_levels(directory: Path) -> dict[str, Level]:
                     if rule.methodId not in tactics or not terms.issuperset(rule.arguments):
                         raise ValueError(f"Unknown method or term in {level.id} explanation")
                 names = {b.name for c in level.contexts if c.id == exercise.contextId for b in c.bindings}
+                introduced = {m.introduces for m in methods if m.introduces}
+                if len(introduced) != sum(m.operation == "intro" for m in methods):
+                    raise ValueError("Each intro needs a distinct registered name")
+                if sum(step.advance == "drop_intro" for step in exercise.guide) > len(introduced):
+                    raise ValueError("Proof guide requires intro")
                 for method in methods:
+                    if method.operation == "intro":
+                        if method.introduces not in terms or method.introduces in names:
+                            raise ValueError("intro requires a fresh registered term")
+                    elif method.introduces is not None:
+                        raise ValueError("Only intro introduces a name")
                     if method.kind == "tactic" and (method.operation is None or method.expression is not None):
                         raise ValueError("Tree tactic requires a supported operation")
-                    if method.kind == "term" and (method.expression not in names or method.operation is not None):
-                        raise ValueError("Tree term must refer to a context binding")
+                    if method.kind == "term":
+                        allowed = {method.id} if method.id in introduced else names
+                        if method.operation is not None or method.expression not in allowed:
+                            raise ValueError("Tree term must refer to a context binding")
         module_ids = [module.id for module in level.modules]
         if len(context_ids) != len(set(context_ids)) or len(module_ids) != len(set(module_ids)):
             raise ValueError(f"Duplicate context/module ID in {level.id}")
@@ -114,6 +126,11 @@ def load_levels(directory: Path) -> dict[str, Level]:
             source = levels.get(level.code.referenceLevelId)
             if source is None or source.kind != "tree" or source.tree is None or source.tree.engine != "lean":
                 raise ValueError("Code reference must be a real Lean tree level")
+        if level.tree and level.tree.practiceLevelId:
+            practice = levels.get(level.tree.practiceLevelId)
+            if (level.tree.nextLevelId or not practice or not practice.tree
+                    or practice.tree.engine != "lean" or practice.tree.practiceLevelId):
+                raise ValueError("Expected a standalone Lean exercise for the second part")
         if level.tree and level.tree.nextLevelId:
             target = levels.get(level.tree.nextLevelId)
             if target is None or target.code is None or target.code.referenceLevelId != level.id:

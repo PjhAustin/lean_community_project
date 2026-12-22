@@ -60,6 +60,21 @@ export interface MethodBookOptions {
   onArityChange?: (methodId: string, arity: number) => void;
 }
 
+// Only reveal a local proof once it occurs in the context returned by Lean.
+export function visibleProofMethods(methods: ProofMethod[], context: string): Set<string> {
+  const bound = new Set(context.split("\n").flatMap(line => {
+    const colon = line.indexOf(":");
+    return colon < 0 ? [] : line.slice(0, colon).trim().split(/\s+/);
+  }));
+  const localTerms = new Set(methods.flatMap(m => m.introduces ? [m.introduces] : []));
+  // Fixed binder names follow the order of introductions in this exercise.
+  const nextIntro = methods.find(m => m.introduces && !bound.has(m.introduces));
+  return new Set(methods.filter(m => {
+    if (m.introduces) return m === nextIntro;
+    return !localTerms.has(m.id) || bound.has(m.id);
+  }).map(m => m.id));
+}
+
 export function methodBook(
   methods: ProofMethod[],
   colors: Colors,
@@ -109,6 +124,7 @@ export function methodBook(
     const item = element("div", `method-item method-item-${method.kind}`);
     item.dataset.methodId = method.id;
     item.dataset.kind = method.kind;
+    if (method.introduces) item.dataset.introduces = method.introduces;
     item.tabIndex = draggable ? 0 : -1;
     if (draggable) {
       item.setAttribute("role", "button");
@@ -117,7 +133,8 @@ export function methodBook(
     item.style.backgroundColor = bg;
 
     const mainRow = element("div", "method-item-row");
-    mainRow.append(element("code", "", method.label));
+    const display = method.introduces ? `${method.label} ${method.introduces}` : method.label;
+    mainRow.append(element("code", "", display));
 
     let stepperHost: HTMLElement | null = null;
     const rebuildStepper = () => {
@@ -132,7 +149,7 @@ export function methodBook(
       stepperHost.replaceChildren(nextStepper);
     };
 
-    if (draggable && method.kind === "tactic") {
+    if (draggable && method.kind === "tactic" && !method.introduces) {
       stepperHost = element("div", "method-stepper-host");
       mainRow.append(stepperHost);
       rebuildStepper();
@@ -143,8 +160,8 @@ export function methodBook(
     const getPayload = (): DragPayload => ({
       methodId: method.id,
       kind: method.kind,
-      label: method.label,
-      arity: arityMap.get(method.id) ?? 1,
+      label: display,
+      arity: method.introduces ? 0 : arityMap.get(method.id) ?? 1,
       backgroundColor: bg,
     });
 
