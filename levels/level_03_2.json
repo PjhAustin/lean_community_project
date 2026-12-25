@@ -1,0 +1,55 @@
+{
+  "id": "level_03_2",
+  "title": "引入假设（intro）",
+  "kind": "tree",
+  "contexts": [
+    { "id": "identity", "bindings": [{ "name": "P", "type": "Prop" }] }
+  ],
+  "tree": {
+    "engine": "lean",
+    "contextId": "identity",
+    "goalVisualTypeKey": "prop",
+    "prompt": "证明 P → P，也就是「如果 P 成立，那么 P 就成立」。",
+    "rootGoal": { "id": "root", "expression": "P → P" },
+    "methods": [
+      { "id": "intro", "label": "intro", "kind": "tactic", "operation": "intro", "introduces": "hp", "codeExamples": ["intro hp"] },
+      { "id": "exact", "label": "exact", "kind": "tactic", "operation": "exact", "codeExamples": ["exact hp"] },
+      { "id": "hp", "label": "hp", "kind": "term", "expression": "hp", "codeExamples": ["hp : P"] }
+    ],
+    "guide": [
+      {
+        "focus": "none",
+        "text": "上一关中，我们要证明 `P → Q`，手里刚好有一个证明 `h : P → Q`，所以用 `exact h` 就完成了证明。\n\n这一次，我们手里没有现成的证明了。\n\n```lean\nexample (P : Prop) : P → P := by\n```"
+      },
+      {
+        "focus": "current_goal",
+        "text": "先来读一读这次的目标。\n\n`⊢ P → P`\n\n把它翻译成自然语言就是「如果 P 成立，那么 P 就成立。」"
+      },
+      {
+        "focus": "propositions",
+        "text": "听起来理所当然。可是，仔细看看已有条件，`P : Prop` 只告诉我们 P 是一个命题。\n\n我们连 P 的证明都没有，该怎么下手呢？"
+      },
+      {
+        "focus": "current_goal",
+        "text": "再读一遍目标，留意开头的**「如果」**。\n\n要证明「如果 P 成立，那么 Q 成立」，我们可以先假设 P 成立，再看看能不能在这个假设下证明 Q。"
+      },
+      {
+        "focus": "intro",
+        "advance": "drop_intro",
+        "text": "在 Lean 中，我们可以用一个新方法 `intro` 来引入这个假设。\n\n把 `intro hp` 拖到目标右侧的短线上，或点击这张卡片。这里的 `hp` 是我们给新假设取的名字。"
+      },
+      {
+        "focus": "assumption",
+        "text": "看看证明状态发生了什么变化。\n\n原来目标里有两个 P。箭头左边的 P 成了我们可以使用的假设，我们给它的证明取名叫 `hp`。箭头右边的 P 则成了现在要证明的目标。"
+      },
+      {
+        "focus": "proof",
+        "text": "现在，已有条件里就有一个 `hp : P`。还记得用哪个方法可以直接完成证明吗？\n\n试着用刚刚出现的 `hp` 完成右边的目标。"
+      }
+    ],
+    "explanations": [
+      { "methodId": "intro", "arguments": ["hp"], "goal": "P", "text": "现在可以使用假设 hp : P。找一找能把这份证明直接交给 Lean 的方法。" }
+    ],
+    "completionNote": "先假设 P 成立，再用这个假设证明 P，这样也可以吗？\n\n回头看看最初的目标，我们要证明的是 `P → P`。开头的「如果 P 成立」正是这个假设的来源。我们证明了只要给出 P 的证明，就能把这份证明原样交回来。\n\n至于 P 本身究竟成不成立，我们仍然不知道，但这并不影响刚才的证明。"
+  }
+}

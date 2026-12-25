@@ -1,0 +1,83 @@
+{
+  "id": "level_03_3_practice",
+  "title": "连续引入多个假设 · 2/2",
+  "kind": "tree",
+  "contexts": [
+    {
+      "id": "implications",
+      "bindings": [
+        {
+          "name": "P",
+          "type": "Prop"
+        },
+        {
+          "name": "Q",
+          "type": "Prop"
+        }
+      ]
+    }
+  ],
+  "tree": {
+    "engine": "lean",
+    "contextId": "implications",
+    "goalVisualTypeKey": "prop",
+    "prompt": "换你试试看。这一次，我们只把最后的 P 换成了 Q。前两步还一样吗？最后一步又该交给 Lean 哪一份证明呢？",
+    "rootGoal": {
+      "id": "root",
+      "expression": "P → Q → Q"
+    },
+    "methods": [
+      {
+        "id": "intro",
+        "label": "intro",
+        "kind": "tactic",
+        "operation": "intro",
+        "introduces": "hp",
+        "codeExamples": [
+          "intro hp"
+        ]
+      },
+      {
+        "id": "intro_q",
+        "label": "intro",
+        "kind": "tactic",
+        "operation": "intro",
+        "introduces": "hq",
+        "codeExamples": [
+          "intro hq"
+        ]
+      },
+      {
+        "id": "exact",
+        "label": "exact",
+        "kind": "tactic",
+        "operation": "exact",
+        "codeExamples": [
+          "exact hp",
+          "exact hq"
+        ]
+      },
+      {
+        "id": "hp",
+        "label": "hp",
+        "kind": "term",
+        "expression": "hp",
+        "codeExamples": [
+          "hp : P"
+        ]
+      },
+      {
+        "id": "hq",
+        "label": "hq",
+        "kind": "term",
+        "expression": "hq",
+        "codeExamples": [
+          "hq : Q"
+        ]
+      }
+    ],
+    "guide": [],
+    "explanations": [],
+    "completionNote": "**两道题，最后一步有什么不同？**\n\n第一题的目标是 P，用 `exact hp`。这一次的目标是 Q，用 `exact hq`。\n\n```lean\nexample (P Q : Prop) : P → Q → Q := by\n  intro hp\n  intro hq\n  exact hq\n```\n\n还可以把连续两次 `intro` 写在同一行。\n\n```lean\nexample (P Q : Prop) : P → Q → Q := by\n  intro hp hq\n  exact hq\n```\n\nLean 仍然会按顺序先引入 `hp : P`，再引入 `hq : Q`。两道题的前提顺序相同，最后的目标变了，我们选用的证明也就变了。"
+  }
+}

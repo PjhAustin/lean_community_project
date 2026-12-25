@@ -110,13 +110,13 @@ export function proofGuide<S extends SpotlightStep>(steps: S[], targets: (focus:
     }
     panel.scrollTop = 0;
     update(previous);
-    const focusTarget = step().advance === "click_method" ? targets[0] : null;
+    const focusTarget = ["click_method", "drop_intro"].includes(step().advance) ? targets[0] : null;
     (focusTarget ?? (next.hidden ? panel : next)).focus({preventScroll: true});
   };
   next.addEventListener('click', () => {if (step().advance !== 'next') return; if (index < steps.length-1) {index++; show();} else done();});
   const focus = (event: FocusEvent) => {
     if (!active || inside(event.target)) return;
-    const method = step().advance === "click_method" ? holes()[0] : null;
+    const method = ["click_method", "drop_intro"].includes(step().advance) ? holes()[0] : null;
     (method ?? (next.hidden ? panel : next)).focus({preventScroll:true});
   };
   const blockOutside = (event: Event) => {
@@ -127,7 +127,7 @@ export function proofGuide<S extends SpotlightStep>(steps: S[], targets: (focus:
   };
   const keyboard = (event: KeyboardEvent) => {
     if (!active) return;
-    if (!inside(event.target) || (!options.allowTargetKeyboard && !panel.contains(event.target as Node) && (event.key === 'Enter' || event.key === ' '))) {
+    if (!inside(event.target) || (!options.allowTargetKeyboard && step().advance !== "drop_intro" && !panel.contains(event.target as Node) && (event.key === 'Enter' || event.key === ' '))) {
       event.preventDefault(); event.stopImmediatePropagation();
     }
   };
@@ -166,8 +166,10 @@ export function proofGuide<S extends SpotlightStep>(steps: S[], targets: (focus:
   return {
     get active() {return active;},
     accepts(methodId: string, arity: number) {
+      if (active && step().advance === 'drop_intro') return methodId === 'intro';
       return active && (step().advance === 'drop_apply' ? methodId === 'apply' && arity === 1 : step().advance === 'drop_h' && methodId === 'h');
     },
+    get waitingForIntro() {return active && step().advance === 'drop_intro';},
     get waitingForH() {return active && step().advance === 'drop_h';},
     setStatus(message: string) {feedback.textContent = message; feedback.hidden = !message; schedule();},
     completeInteraction() {
@@ -181,7 +183,7 @@ export function proofGuide<S extends SpotlightStep>(steps: S[], targets: (focus:
       }
     },
     completeVerification() {
-      if (active && step().advance === 'drop_h') {
+      if (active && (step().advance === 'drop_h' || step().advance === 'drop_intro')) {
         if (index < steps.length-1) {index++; show();} else done();
       }
     },

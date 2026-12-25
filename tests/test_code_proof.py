@@ -52,6 +52,43 @@ class RealCodeTests(unittest.TestCase):
 
 
 class CodeHTTPTests(unittest.IsolatedAsyncioTestCase):
+    async def test_implication_tree_to_code(self):
+        async with app.router.lifespan_context(app):
+            tree = "/api/levels/level_03_1"
+            code = "/api/levels/level_03_1_1"
+            status, source = await exchange("GET", tree)
+            self.assertEqual(status, 200)
+            self.assertEqual(source["tree"]["nextLevelId"], "level_03_1_1")
+            status, level = await exchange("GET", code)
+            self.assertEqual(status, 200)
+            self.assertEqual(level["code"]["referenceLevelId"], source["id"])
+            self.assertEqual(level["code"]["starterCode"], "")
+            examples = {m["id"]: m["codeExamples"] for m in level["code"]["allowedMethods"]}
+            self.assertEqual(examples, {"apply": ["apply h"], "exact": ["exact h"], "h": ["h : P → Q"]})
+            status, _ = await exchange("POST", code + "/code/reference", {"steps": []})
+            self.assertEqual(status, 409)
+            for method in ("exact", "apply"):
+                status, proof = await exchange("POST", tree + "/tree/apply", {
+                    "targetId": "root", "methodId": method, "arguments": ["h"], "steps": [],
+                })
+                self.assertEqual(status, 200)
+                self.assertTrue(proof["complete"])
+                steps = proof["steps"]
+                status, ref = await exchange("POST", code + "/code/reference", {"steps": steps})
+                self.assertEqual(status, 200)
+                self.assertEqual(ref["state"]["steps"], steps)
+                self.assertEqual(ref["initial"]["nodes"][0]["expression"], "P → Q")
+                status, result = await exchange("POST", code + "/code/check", {
+                    "source": method + " h", "referenceSteps": steps,
+                })
+                self.assertEqual(status, 200)
+                self.assertTrue(result["complete"])
+                self.assertEqual(result["goals"], [])
+            status, _ = await exchange("POST", code + "/code/check", {
+                "source": "exact hp", "referenceSteps": steps,
+            })
+            self.assertEqual(status, 422)
+
     async def test_reference_metadata_and_actual_info(self):
         async with app.router.lifespan_context(app):
             status, level = await exchange("GET", "/api/levels/level_02_1")

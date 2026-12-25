@@ -41,7 +41,8 @@ class ProofMethod(Model):
     id: Identifier
     label: str
     kind: Literal["tactic", "term"] = "tactic"
-    operation: Literal["apply", "exact"] | None = None
+    introduces: Identifier | None = None
+    operation: Literal["apply", "exact", "intro"] | None = None
     expression: Identifier | None = None
     codeExamples: list[str] = Field(default_factory=list)
 
@@ -60,11 +61,13 @@ class TreeExplanation(Model):
 
 class ProofGuideStep(Model):
     text: str = Field(min_length=1)
-    focus: Literal["none", "propositions", "implication", "proof", "apply", "apply_h", "current_goal"]
-    advance: Literal["next", "drop_apply", "drop_h"] = "next"
+    focus: Literal["none", "propositions", "implication", "proof", "apply", "apply_h", "current_goal", "intro", "assumption", "assumptions"]
+    advance: Literal["next", "drop_apply", "drop_h", "drop_intro"] = "next"
 
 
 class TreeExercise(Model):
+    practiceLevelId: Identifier | None = None
+    completionNote: str | None = None
     guide: list[ProofGuideStep] = Field(default_factory=list)
     explanations: list[TreeExplanation] = Field(default_factory=list)
     nextLabel: str | None = None

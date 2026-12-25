@@ -1,0 +1,12 @@
+{
+  "id": "level_03_1_1",
+  "title": "第 3.1.1 关：用代码证明 P → Q",
+  "kind": "code",
+  "code": {
+    "engine": "lean",
+    "referenceLevelId": "level_03_1",
+    "prompt": "对照左侧的 3.1 证明树，把你拖入的方法和填入的证明写在 by 后面。",
+    "starterCode": "",
+    "allowedMethods": []
+  }
+}

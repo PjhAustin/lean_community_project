@@ -17,7 +17,7 @@ class ReferenceTreeRequired(ValueError):
 def validated_reference(source: Level, steps: list[ProofStep], lean: LeanInterface):
     result = check_tree(source, steps, lean)
     if not result["complete"]:
-        raise ReferenceTreeRequired("请先在第二关构建并验证完整证明树。")
+        raise ReferenceTreeRequired("请先在前置关卡构建并验证完整证明树。")
     return result
 
 
@@ -33,7 +33,7 @@ def check_code(source_level: Level, source: str, reference_steps: list[ProofStep
     # by spaces/tabs are accepted, then rebuilt from whitelisted tokens.
     for index, text in lines:
         if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*(?:[ \t]+[A-Za-z][A-Za-z0-9_]*){1,2}", text):
-            raise InvalidProofCode(f"第 {index} 行：仅允许 apply/exact 后接一或两个 h、hp；不填写 by、声明或其他代码。")
+            raise InvalidProofCode(f"第 {index} 行：只填写方法名和一至两个证明名，用空格分隔。无需填写 by 或声明。")
         tokens = text.split()
         if tokens[0] not in operations or any(token not in terms for token in tokens[1:]):
             raise InvalidProofCode(f"第 {index} 行：使用了本关未允许的方法或项。")

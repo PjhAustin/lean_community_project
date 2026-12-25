@@ -1,0 +1,150 @@
+{
+  "id": "level_03_3",
+  "title": "连续引入多个假设 · 1/2",
+  "kind": "tree",
+  "contexts": [
+    {
+      "id": "implications",
+      "bindings": [
+        {
+          "name": "P",
+          "type": "Prop"
+        },
+        {
+          "name": "Q",
+          "type": "Prop"
+        }
+      ]
+    }
+  ],
+  "tree": {
+    "engine": "lean",
+    "contextId": "implications",
+    "goalVisualTypeKey": "prop",
+    "prompt": "证明 P → Q → P。第一次引入假设后，目标会变成什么？",
+    "rootGoal": {
+      "id": "root",
+      "expression": "P → Q → P"
+    },
+    "methods": [
+      {
+        "id": "intro",
+        "label": "intro",
+        "kind": "tactic",
+        "operation": "intro",
+        "introduces": "hp",
+        "codeExamples": [
+          "intro hp"
+        ]
+      },
+      {
+        "id": "intro_q",
+        "label": "intro",
+        "kind": "tactic",
+        "operation": "intro",
+        "introduces": "hq",
+        "codeExamples": [
+          "intro hq"
+        ]
+      },
+      {
+        "id": "exact",
+        "label": "exact",
+        "kind": "tactic",
+        "operation": "exact",
+        "codeExamples": [
+          "exact hp",
+          "exact hq"
+        ]
+      },
+      {
+        "id": "hp",
+        "label": "hp",
+        "kind": "term",
+        "expression": "hp",
+        "codeExamples": [
+          "hp : P"
+        ]
+      },
+      {
+        "id": "hq",
+        "label": "hq",
+        "kind": "term",
+        "expression": "hq",
+        "codeExamples": [
+          "hq : Q"
+        ]
+      }
+    ],
+    "guide": [
+      {
+        "focus": "current_goal",
+        "text": "上一关中，我们用 `intro hp` 引入了假设 `hp : P`，目标也从 `P → P` 变成了 P。\n\n这一次，目标里多了一个箭头。如果现在执行 `intro hp`，你觉得新的目标会是什么？",
+        "advance": "next"
+      },
+      {
+        "focus": "none",
+        "text": "**括号应该加在哪里？**\n\n在 Lean 中，连续出现的箭头默认向右结合。下面两个写法表示同一个命题。\n\n```lean\nP → Q → P\nP → (Q → P)\n```\n\n从最外层的箭头读起，就是「如果 P 成立，那么 Q → P 就成立。」",
+        "advance": "next"
+      },
+      {
+        "focus": "current_goal",
+        "text": "把里面的 `Q → P` 也展开来读，就是「假设 P 成立。接下来，如果 Q 也成立，那么 P 就成立。」\n\n如果把括号加在前面呢？",
+        "advance": "next"
+      },
+      {
+        "focus": "none",
+        "text": "**看最外层箭头的左边**\n\n`P → (Q → P)`\n\n引入 `hp : P`，剩下的目标是 `Q → P`。\n\n`(P → Q) → P`\n\n引入 `h : P → Q`，剩下的目标是 `P`。这时，整个 `P → Q` 都是前提。",
+        "advance": "next"
+      },
+      {
+        "focus": "none",
+        "text": "`(P → Q) → P` 读作「如果能从 P 推出 Q，那么 P 就成立」。\n\n知道「如果一个整数是 4 的倍数，那么它就是偶数」，能据此断定这个整数是 4 的倍数吗？",
+        "advance": "next"
+      },
+      {
+        "focus": "current_goal",
+        "text": "当然不能。这个整数完全可以是 **6**。它是偶数，却不是 4 的倍数。\n\n括号换了位置，我们能拿到的条件也跟着变了。现在回到 `P → (Q → P)`。",
+        "advance": "next"
+      },
+      {
+        "focus": "intro",
+        "text": "**引入第一个假设**\n\n把 `intro hp` 拖到目标右侧的短线上，或点击这张卡片。",
+        "advance": "drop_intro"
+      },
+      {
+        "focus": "assumption",
+        "text": "看看现在的证明状态。我们已经有了 `hp : P`，能直接用 `exact hp` 完成证明吗？",
+        "advance": "next"
+      },
+      {
+        "focus": "assumption",
+        "text": "再看一眼目标。`hp` 证明的是 P，可现在要证明的是整个 `Q → P`。\n\n等等，`Q → P` 也是一个「如果……那么……」的命题。我们能不能再用一次 `intro` 呢？",
+        "advance": "next"
+      },
+      {
+        "focus": "intro",
+        "text": "**再引入一个假设**\n\n将 `intro hq` 拖到 `Q → P` 右侧的短线上，或点击卡片。观察原来的 `hp` 去了哪里。",
+        "advance": "drop_intro"
+      },
+      {
+        "focus": "assumptions",
+        "text": "引入 `hq : Q` 之后，先前的 `hp : P` 依然留在已有条件里。\n\n现在目标是 `P`。你会选 `hp` 还是 `hq` 来完成证明？",
+        "advance": "next"
+      }
+    ],
+    "explanations": [
+      {
+        "methodId": "intro_q",
+        "arguments": [
+          "hq"
+        ],
+        "goal": "P",
+        "text": "两份证明都可以使用。哪一份证明的类型和目标 P 一致？"
+      }
+    ],
+    "completionNote": "**刚刚引入的 hq 没派上用场，这样也可以吗？**\n\n假如你已经知道一个整数是 4 的倍数，后来又有人告诉你它是偶数。当你需要说明它是 4 的倍数时，第一条信息就足够了。\n\n引入一个假设，意味着你可以使用它。至于是否需要用到它，要看你想证明什么。",
+    "practiceLevelId": "level_03_3_practice",
+    "nextLabel": "换你试试看"
+  }
+}

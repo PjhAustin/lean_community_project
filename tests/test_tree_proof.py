@@ -22,6 +22,51 @@ class RealTreeTests(unittest.TestCase):
         self.level = load_levels(ROOT / "levels")["level_02"]
         self.lean = LeanInterface()
 
+    def test_intro_adds_a_local_proof_only_after_lean_accepts_it(self):
+        level = load_levels(ROOT / "levels")["level_03_2"]
+        intro = step("intro", ["hp"])
+        premature = check_tree(level, [step("exact", ["hp"])], self.lean)
+        self.assertFalse(premature["ok"])
+        self.assertEqual(premature["nodes"][0]["context"], "P : Prop")
+        self.assertEqual(premature["nodes"][0]["expression"], "P → P")
+        partial = check_tree(level, [intro], self.lean)
+        self.assertTrue(partial["ok"])
+        self.assertFalse(partial["complete"])
+        goal, = [node for node in partial["nodes"] if node["open"]]
+        self.assertEqual(goal["context"], "P : Prop\nhp : P")
+        self.assertEqual(goal["expression"], "P")
+        self.assertEqual(partial["nodes"][0]["context"], "P : Prop")
+        result = check_tree(level, [intro, step("exact", ["hp"], goal["id"])], self.lean)
+        self.assertTrue(result["complete"])
+        self.assertTrue(result["source"].endswith("by\n  intro hp\n  exact hp"))
+        for args in ([], ["P"], ["other"], ["hp", "hp"]):
+            with self.subTest(args=args), self.assertRaises(InvalidTreeAction):
+                check_tree(level, [step("intro", args)], self.lean)
+
+    def test_consecutive_intros_and_choice_of_proof(self):
+        levels = load_levels(ROOT / "levels")
+        first = levels["level_03_3"]
+        second = levels[first.tree.practiceLevelId]
+        self.assertEqual(sum(s.advance == "drop_intro" for s in first.tree.guide), 2)
+        self.assertFalse(second.tree.guide)
+        for level, goal, answer, wrong in [(first, "P", "hp", "hq"), (second, "Q", "hq", "hp")]:
+            with self.subTest(level=level.id):
+                steps = [step("intro", ["hp"]), step("intro_q", ["hq"], "goal_1")]
+                result = check_tree(level, [*steps, step("exact", [answer], "goal_2")], self.lean)
+                self.assertTrue(result["complete"])
+                self.assertEqual([n["expression"] for n in result["nodes"]],
+                                 [f"P → Q → {goal}", f"Q → {goal}", goal])
+                self.assertEqual(result["nodes"][1]["context"], "P Q : Prop\nhp : P")
+                self.assertEqual(result["nodes"][2]["context"], "P Q : Prop\nhp : P\nhq : Q")
+                self.assertFalse(check_tree(level, [*steps, step("exact", [wrong], "goal_2")], self.lean)["ok"])
+                with self.assertRaises(InvalidTreeAction):
+                    check_tree(level, [step("intro_q", ["hq"])], self.lean)
+        self.assertFalse(check_tree(first, [steps[0], step("exact", ["hp"], "goal_1")], self.lean)["ok"])
+        for example in second.tree.completionNote.split("```lean\n")[1:]:
+            checked = self.lean.run_command(example.split("```")[0])
+            self.assertIn("env", checked)
+            self.assertFalse(any(m["severity"] == "error" for m in checked.get("messages", [])))
+
     def test_initial_context_and_apply_subgoal(self):
         initial = check_tree(self.level, [], self.lean)
         self.assertFalse(initial["complete"])
