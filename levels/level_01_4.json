@@ -1,0 +1,60 @@
+{
+  "id": "level_01_4",
+  "title": "直接证明（exact）",
+  "kind": "tree",
+  "contexts": [
+    {
+      "id": "given",
+      "bindings": [
+        { "name": "P", "type": "Prop" },
+        { "name": "h", "type": "P" }
+      ]
+    }
+  ],
+  "tree": {
+    "engine": "lean",
+    "contextId": "given",
+    "goalVisualTypeKey": "prop",
+    "prompt": "已知 h 是命题 P 的证明。请用 exact 一步证明 P。",
+    "rootGoal": { "id": "root", "expression": "P" },
+    "methods": [
+      { "id": "exact", "label": "exact", "kind": "tactic", "operation": "exact", "maxArguments": 1, "codeExamples": ["exact h"] },
+      { "id": "h", "label": "h", "kind": "term", "expression": "h", "codeExamples": ["h : P"] }
+    ],
+    "nextLevelId": "level_01_4_1",
+    "nextLabel": "进入第 1.4.1 关",
+    "guide": [
+      {
+        "text": "现在，让我们开始第一次证明！",
+        "focus": "none",
+        "advance": "next"
+      },
+      {
+        "text": "还记得 `P : Prop` 吗？它告诉我们，`P` 是一个命题。单看这一行，我们还不知道 `P` 是否成立。",
+        "focus": "propositions",
+        "advance": "next"
+      },
+      {
+        "text": "再看已知条件 `h : P`。`h` 是命题 `P` 的一个证明。题目已经把这个证明交给我们了。",
+        "focus": "hypothesis",
+        "advance": "next"
+      },
+      {
+        "text": "黄色方块里的 `P` 就是我们的证明目标。对照一下，它和 `h : P` 中冒号右边的命题完全相同！",
+        "focus": "assumption",
+        "advance": "next"
+      },
+      {
+        "text": "当我们手里已经有了目标所需的证明，就可以用 `exact` 直接交给 Lean。\n\n请把方法册中的 `exact` 拖到目标 `P` 右侧的短线上。",
+        "focus": "exact",
+        "advance": "drop_exact"
+      },
+      {
+        "text": "`exact` 的空位里要放入一个能证明 `P` 的项。还记得我们手里的 `h : P` 吗？\n\n请把方法册中的 `h` 拖入空位，Lean 会自动检查你的证明。",
+        "focus": "exact_h",
+        "advance": "drop_h"
+      }
+    ],
+    "completionNote": "你完成了第一次证明！因为 `h : P`，所以只用一步 `exact h` 就能证明 `P`。"
+  }
+}

@@ -90,6 +90,7 @@ export function methodBook(
 
   if (explain) {
     for (const method of methods) {
+      if (method.kind === "term" && method.id === "h") continue;
       const button = element("button", "method-item method-code-button");
       button.dataset.methodId = method.id;
       button.type = "button";
@@ -149,7 +150,7 @@ export function methodBook(
       stepperHost.replaceChildren(nextStepper);
     };
 
-    if (draggable && method.kind === "tactic" && !method.introduces) {
+    if (draggable && method.kind === "tactic" && !method.introduces && method.maxArguments !== 1) {
       stepperHost = element("div", "method-stepper-host");
       mainRow.append(stepperHost);
       rebuildStepper();

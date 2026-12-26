@@ -22,6 +22,7 @@ class Chapter(Model):
 
 
 class Catalog(Model):
+    unlockAll: bool = False
     chapters: list[Chapter]
     completedLevelIds: list[Identifier] = Field(default_factory=list)
 

@@ -1,0 +1,105 @@
+{
+  "id": "level_03",
+  "title": "已知条件与证明目标",
+  "kind": "tutorial",
+  "contexts": [
+    {
+      "id": "given",
+      "bindings": [
+        { "name": "P", "type": "Prop" },
+        { "name": "h", "type": "P" }
+      ]
+    }
+  ],
+  "tutorial": {
+    "columns": 2,
+    "diagramLabel": "从上到下阅读 Lean 的证明状态",
+    "cards": [
+      {
+        "id": "prop",
+        "name": "Prop",
+        "expression": "Prop",
+        "type": "Type",
+        "category": "type",
+        "visualTypeKey": "prop",
+        "contextId": "given",
+        "checkTarget": "Prop",
+        "checkable": false,
+        "front": "Prop",
+        "row": 1,
+        "column": 1
+      },
+      {
+        "id": "given_p",
+        "name": "P",
+        "expression": "P : Prop",
+        "type": "Prop",
+        "category": "proposition",
+        "colorSourceId": "prop",
+        "contextId": "given",
+        "checkTarget": "P",
+        "checkable": false,
+        "front": "P : Prop",
+        "row": 1,
+        "column": 1
+      },
+      {
+        "id": "hypothesis",
+        "name": "h",
+        "expression": "h : P",
+        "type": "P",
+        "category": "proof",
+        "contextId": "given",
+        "checkTarget": "h",
+        "checkable": false,
+        "front": "已知条件",
+        "row": 2,
+        "column": 1,
+        "description": "题目给了我们一个名叫 h 的证明。冒号右边的 P 告诉我们，h 证明的是命题 P。",
+        "note": "在这道题里，我们可以直接使用 h。"
+      },
+      {
+        "id": "goal",
+        "name": "P",
+        "expression": "⊢ P",
+        "type": "Prop",
+        "category": "proposition",
+        "colorSourceId": "prop",
+        "contextId": "given",
+        "checkTarget": "P",
+        "checkable": false,
+        "front": "证明目标",
+        "row": 3,
+        "column": 1,
+        "description": "⊢ P 读作「需要证明 P」。我们要找一个类型为 P 的项。",
+        "note": "上一行的 h : P 告诉我们，h 的类型正好是 P。所以，用 h 就能完成这个目标。"
+      }
+    ],
+    "edges": [],
+    "pages": [
+      {
+        "title": "已知条件 · Hypotheses",
+        "paragraphs": [
+          "先读一道简单的证明题：给定命题 `P`，已知 `P` 成立，求证 `P`。",
+          "题目已经给出的条件，叫作**已知条件**。在证明过程中，我们可以直接使用这些条件。",
+          "`P : Prop` 只说明 `P` 是一个命题。那「已知 `P` 成立」在 Lean 里怎么写呢？"
+        ],
+        "visibleIds": ["given_p", "hypothesis"],
+        "flipIds": ["hypothesis"],
+        "buttonLabel": "下一页"
+      },
+      {
+        "title": "证明目标 · Goal",
+        "paragraphs": [
+          "再看题目的后半句「求证 `P`」。题目要求我们证明的命题，叫作**证明目标**。",
+          "在 Lean 的证明状态中，`⊢` 上方列出已知的信息，**符号右边是当前的证明目标**。",
+          "翻开最后一张卡片，对照 `h : P`，看看我们手里有没有目标所需的证明。"
+        ],
+        "visibleIds": ["given_p", "hypothesis", "goal"],
+        "flipIds": ["goal"],
+        "buttonLabel": "进入下一关"
+      }
+    ],
+    "nextLevelId": "level_01_4"
+  }
+}

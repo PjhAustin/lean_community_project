@@ -28,6 +28,7 @@ async function start(root: HTMLElement): Promise<void> {
     let viewVersion = 0;
     let selectedChapterId = catalog.chapters[0]?.id;
     let activeLesson: AbortController | undefined;
+    const completedLessons = new Set<string>();
 
     const show = (createContent: () => HTMLElement, meta: HeaderMeta, onShown?: () => void, motion: ViewMotion = "fade") => {
       activeLesson?.abort();
@@ -82,7 +83,7 @@ async function start(root: HTMLElement): Promise<void> {
       selectedChapterId = chapter.id;
       const accessible = {
         ...catalog,
-        completedLevelIds: [...new Set([...catalog.completedLevelIds, ...provenLevelIds()])],
+        completedLevelIds: [...new Set([...catalog.completedLevelIds, ...completedLessons, ...provenLevelIds()])],
       };
       return show(() => chapterTree(chapter, accessible, id => void lesson(id, chapter)), {
         backLabel: "返回章节",
@@ -110,6 +111,12 @@ async function start(root: HTMLElement): Promise<void> {
             atlas,
             signal: lifecycle.signal,
             onNavigate: nextId => void lesson(nextId, chapter),
+            onFinishCode: () => completedLessons.add(id),
+            onFinishTutorial: nextId => {
+              completedLessons.add(id);
+              if (nextId) void lesson(nextId, chapter);
+              else void tree(chapter);
+            },
             onRegisterReset: fn => {
               resetHandler = fn;
               if (lifecycle === activeLesson) root.querySelector<HTMLButtonElement>(".header-reset-link")?.removeAttribute("hidden");

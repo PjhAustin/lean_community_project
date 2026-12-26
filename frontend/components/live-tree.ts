@@ -480,7 +480,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
     serviceError = null;
     retryBtn.hidden = true;
     feedbackMessage.textContent = "Lean 正在验证…";
-    if (guide?.waitingForH) guide.setStatus("Lean 正在检查 apply h…");
+    if (guide?.waitingForH) guide.setStatus(`Lean 正在检查 ${step.methodId} h…`);
     if (guide?.waitingForIntro) guide.setStatus("Lean 正在检查新假设…");
     render();
 
@@ -501,7 +501,8 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
           feedbackMessage.textContent = "Lean 已应用方法，请继续处理右侧目标。";
         }
         const advanceGuide =
-          (guide?.waitingForH && step.targetId === exercise.rootGoal.id && step.methodId === "apply"
+          (guide?.waitingForH && step.targetId === exercise.rootGoal.id
+            && (step.methodId === "apply" || (step.methodId === "exact" && state.complete))
             && step.arguments.length === 1 && step.arguments[0] === "h") ||
           (guide?.waitingForIntro && methods.get(step.methodId)?.operation === "intro" && Boolean(gid));
         render(gid);
@@ -846,7 +847,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
         top.append(element("code", "installed-method-name", method.label));
 
         const controls = element("div", "installed-method-controls");
-        if (!method.introduces) controls.append(arityStepper(method.label, draft.slots.length, next => requestArityChange(id, next), busy || Boolean(guide?.active) || locked));
+        if (!method.introduces && method.maxArguments !== 1) controls.append(arityStepper(method.label, draft.slots.length, next => requestArityChange(id, next), busy || Boolean(guide?.active) || locked));
 
         const removeBtn = element("button", "node-remove-btn", "×");
         removeBtn.type = "button";
@@ -979,7 +980,18 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
             selectedBlock.arity = arity;
             renderSelectionHighlights();
           },
-          onSelect: selectPayload,
+          onSelect: payload => {
+            // Keyboard activation of the highlighted source uses the same single destination as dragging.
+            if (!guide?.active || methods.get(payload.methodId)?.introduces) return selectPayload(payload);
+            const goal = pendingGoal();
+            if (busy || !goal || !acceptsGuidedDrop(payload)) return;
+            if (payload.kind === "tactic") {
+              requestTacticInstall(goal.id, payload.methodId, payload.arity);
+              guide.completeDrop();
+            } else {
+              requestTermInstall(goal.id, 0, payload.methodId);
+            }
+          },
         }),
       );
       feedbackMessage.textContent = hasIntro
@@ -996,6 +1008,10 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
             methodBookHost.querySelector<HTMLElement>("[data-introduces]:not([hidden])"),
             board.querySelector<HTMLElement>(`.proof-link[data-line-for="${CSS.escape(pendingGoal()?.id ?? "")}"]`),
           ].filter((el): el is HTMLElement => Boolean(el));
+          if (focus === "hypothesis") {
+            const hypothesis = contextPre.querySelector<HTMLElement>(".proof-context-line:last-of-type");
+            return hypothesis ? [hypothesis] : [];
+          }
           if (focus === "assumptions") return [
             contextPre,
             board.querySelector<HTMLElement>(`.proof-goal[data-target-id="${CSS.escape(pendingGoal()?.id ?? "")}"]`),
@@ -1004,11 +1020,11 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
             methodBookHost.querySelector<HTMLElement>('.method-item-term:not([hidden])'),
             ...Array.from(board.querySelectorAll<HTMLElement>(".proof-stub")),
           ].filter((el): el is HTMLElement => Boolean(el));
-          if (focus === "apply") return [
-            methodBookHost.querySelector<HTMLElement>('[data-method-id="apply"]'),
+          if (focus === "apply" || focus === "exact") return [
+            methodBookHost.querySelector<HTMLElement>(`[data-method-id="${focus}"]`),
             board.querySelector<HTMLElement>(`.proof-branch[data-goal-id="${CSS.escape(exercise.rootGoal.id)}"]`),
           ].filter((el): el is HTMLElement => Boolean(el));
-          if (focus === "apply_h") return [
+          if (focus === "apply_h" || focus === "exact_h") return [
             methodBookHost.querySelector<HTMLElement>('[data-method-id="h"]'),
             board.querySelector<HTMLElement>(`.proof-method[data-method-for="${CSS.escape(exercise.rootGoal.id)}"]`),
           ].filter((el): el is HTMLElement => Boolean(el));
@@ -1024,6 +1040,12 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
           const line = contextPre.querySelector<HTMLElement>(`[data-context-line="${index}"]`);
           return line ? [line] : [];
         }, signal, () => {
+          // A guided final proof must still reset to its original, unsolved goal.
+          if (current().complete) {
+            render();
+            completionCard.scrollIntoView({block: "nearest"});
+            return;
+          }
           // Preserve exactly the steps already checked by Lean, not later player work.
           for (const step of current().steps) lockedTargets.add(step.targetId);
           initialState = structuredClone(current());

@@ -12,13 +12,14 @@ const {chromium} = createRequire(path.join(path.resolve(process.argv[2]), 'tools
   const errors = [], proofRequests = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('request', req => {if (/\/tree\/(state|apply)$/.test(req.url())) proofRequests.push(req.url());});
-  const colors = await (await page.request.get('http://127.0.0.1:8000/api/colors')).json();
+  const colors = await (await page.request.get('http://127.0.0.1:8001/api/colors')).json();
   const rgb = hex => 'rgb(' + hex.slice(1).match(/../g).map(v => parseInt(v, 16)).join(', ') + ')';
   const card = id => page.locator(`.tutorial-card[data-card-id="${id}"]`);
   const color = locator => locator.evaluate(el => getComputedStyle(el).backgroundColor);
   const next = () => page.locator('.tutorial-next');
-  await page.goto('http://127.0.0.1:8000');
+  await page.goto('http://127.0.0.1:8001');
   await page.locator('.chapter-card').first().click();
+  await page.locator('.chapter-tree').waitFor();
   assert.equal(await page.locator('.node-circle').count(), 3);
   await page.locator('[data-level-id="level_02"]').click();
   await page.getByRole('button', {name: '进入关卡', exact: true}).click();
@@ -30,6 +31,7 @@ const {chromium} = createRequire(path.join(path.resolve(process.argv[2]), 'tools
   assert.match(await page.locator('.tutorial-prose').innerText(), /P Q : Prop[\s\S]*并不知道它们是否成立/);
   await page.screenshot({path: out + '/propositions.png', fullPage: true, animations: 'disabled'});
   await next().click();
+  await page.locator('.tutorial[data-page="2"]').waitFor();
   assert.equal(await page.locator('.tutorial-title').innerText(), '（2/4）认识证明 · Proof');
   assert.match(await page.locator('.tutorial-prose').innerText(), /如何表示一个命题已经得到了证明/);
 
@@ -53,6 +55,7 @@ const {chromium} = createRequire(path.join(path.resolve(process.argv[2]), 'tools
   assert.equal(await next().isEnabled(), true);
   await page.screenshot({path: out + '/proof-revealed.png', fullPage: true, animations: 'disabled'});
   await next().click();
+  await page.locator('.tutorial[data-page="3"]').waitFor();
   assert.equal(await page.locator('.tutorial-title').innerText(), '（3/4）认识蕴含 · Implication');
   assert.equal(await card('proof_h').isDisabled(), true);
   assert.equal(await next().isDisabled(), true);
@@ -82,9 +85,11 @@ const {chromium} = createRequire(path.join(path.resolve(process.argv[2]), 'tools
   assert.equal(await next().isEnabled(), true);
   await page.screenshot({path: out + '/implication-revealed.png', fullPage: true, animations: 'disabled'});
   await page.setViewportSize({width: 390, height: 844});
+  await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, {timeout: 2500});
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await page.screenshot({path: out + '/mobile.png', fullPage: true, animations: 'disabled'});
   await next().click();
+  await page.locator('.tutorial[data-page="4"]').waitFor();
   assert.equal(await page.locator('.tutorial-title').innerText(), '（4/4）认识证明策略 · Tactic');
   assert.equal(await card('tactic_apply').isDisabled(), true);
   assert.equal(await next().isDisabled(), true);
@@ -102,7 +107,7 @@ const {chromium} = createRequire(path.join(path.resolve(process.argv[2]), 'tools
   assert.equal(await page.locator('.tutorial').count(), 0);
   assert.equal(await page.locator('.header-reset-link').isVisible(), true);
   assert.equal(proofRequests.length, 1);
-  const catalog = await (await page.request.get('http://127.0.0.1:8000/api/chapters')).json();
+  const catalog = await (await page.request.get('http://127.0.0.1:8001/api/chapters')).json();
   assert.deepEqual(catalog.completedLevelIds, ['level_01']);
   assert.deepEqual(errors, []);
   console.log('Proof introduction passed: four pages, ordered locks, Prop/proof colors, directed implication, h input/output, no premature Lean actions, keyboard, mobile and original Q exercise. Screenshots: '+out);

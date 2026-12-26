@@ -124,7 +124,7 @@
 .status-available { color: var(--accent); background: var(--accent-soft); }
 .status-completed { color: var(--success-text); background: #ffffffb3; }
 .status-locked { color: var(--text-muted); background: var(--surface-subtle); }
-.node-title { font-weight: 650; line-height: 1.45; align-self: end; overflow-wrap: anywhere; }
+.node-title { font-weight: 650; line-height: 1.45; align-self: end; text-wrap: balance; overflow-wrap: anywhere; }
 .node-prereq-hint { grid-column: 1 / -1; font-size: 11px; line-height: 1.6; padding-top: 9px; margin-top: 5px; border-top: 1px solid var(--border); text-align: left; }
 .map-canvas-controls {
   position: absolute; bottom: 16px; right: 16px; gap: 2px; border-radius: 12px; padding: 5px;

@@ -10,6 +10,8 @@ import { transitionView } from "./view-transition.js";
 export interface LessonViewOptions {
   atlas?: Atlas;
   onNavigate?: (id: string) => void;
+  onFinishCode?: () => void;
+  onFinishTutorial?: (nextId: string | null) => void;
   signal?: AbortSignal;
   onRegisterReset?: (fn: () => void) => void;
 }
@@ -31,7 +33,9 @@ export function lessonView(
     if (level.kind === "tutorial") {
       if (!level.tutorial) throw new Error("Missing tutorial configuration");
       const nextId = level.tutorial.nextLevelId;
-      main.append(tutorialView(level.tutorial, colors, navigate && nextId ? () => navigate(nextId) : undefined, options?.signal));
+      const finish = options?.onFinishTutorial;
+      const onComplete = finish ? () => finish(nextId) : navigate && nextId ? () => navigate(nextId) : undefined;
+      main.append(tutorialView(level.tutorial, colors, onComplete, options?.signal));
     } else if (level.kind === "markdown") {
       if (markdown === null) throw new Error("Missing Markdown lesson content");
       const article = element("article", "markdown-lesson");
@@ -49,7 +53,7 @@ export function lessonView(
       main.append(element("h1", "exercise-title", level.title));
       if (level.kind === "code" && level.code?.referenceLevelId) {
         main.classList.add("code-lesson");
-        main.append(codeWorkspace(level, colors, navigate, options?.signal));
+        main.append(codeWorkspace(level, colors, navigate, options?.signal, options?.onFinishCode));
       } else {
         main.append(level.kind === "tree" ? treeExerciseView(level, colors, navigate) : codeExerciseView(level));
       }

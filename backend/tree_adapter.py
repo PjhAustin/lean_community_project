@@ -43,6 +43,8 @@ def check_tree(level: Level, steps: list[ProofStep], lean: LeanInterface) -> dic
             continue
         if method is None or method.kind != "tactic" or method.operation not in ("apply", "exact"):
             raise InvalidTreeAction("不是本关可用的证明方法。")
+        if method.maxArguments == 1 and len(step.arguments) != 1:
+            raise InvalidTreeAction("本关的方法只需要一个证明项。")
         if len(step.arguments) not in (1, 2):
             raise InvalidTreeAction("方法需要一个或两个已填空位。")
         terms = [methods.get(arg) for arg in step.arguments]

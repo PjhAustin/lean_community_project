@@ -14,7 +14,7 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   const codeChecks = [];
   page.on("request", request => { if (request.url().endsWith("/code/check")) codeChecks.push(request.postDataJSON()); });
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto('http://127.0.0.1:8000');
+  await page.goto('http://127.0.0.1:8001');
   await page.locator('.chapter-card').first().click();
   assert.equal(await page.locator('[data-level-id="level_02_1"]').innerText(), '2.1');
   assert.equal(await page.locator('[data-level-id="level_02_1"]').isDisabled(), true);
@@ -82,7 +82,8 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   const total = widths.reduce((a,b) => a+b, 0);
   for (const [i, expected] of [0.5,0.3,0.2].entries()) assert.ok(Math.abs(widths[i]/total - expected) < 0.005);
   assert.equal(await page.locator('.split-workspace').getAttribute('data-ratios'), '0.5,0.3,0.2');
-  for (const id of ['apply', 'exact', 'h', 'hp']) {
+  assert.equal(await item('h').count(), 0);
+  for (const id of ['apply', 'exact', 'hp']) {
    if (await item(id).getAttribute('aria-expanded') !== 'true') await item(id).click();
    const expanded = item(id).locator('xpath=following-sibling::*[1]');
    assert.ok((await expanded.innerText()).includes(id));
@@ -126,7 +127,7 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   assert.equal(await page.locator('.split-workspace').getAttribute('data-ratios'), before);
   assert.equal(await editor.inputValue(), 'apply h\nexact hp');
   await page.screenshot({ path: out + '/checked-resized.png', fullPage: true });
-  const catalog = await (await page.request.get('http://127.0.0.1:8000/api/chapters')).json();
+  const catalog = await (await page.request.get('http://127.0.0.1:8001/api/chapters')).json();
   assert.deepEqual(catalog.completedLevelIds, ['level_01']);
   await page.getByRole('button', { name: '返回关卡树' }).click();
   assert.equal(await page.locator('[data-level-id="level_02_1"]').isEnabled(), true);

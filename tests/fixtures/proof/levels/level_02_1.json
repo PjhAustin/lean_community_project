@@ -4,6 +4,7 @@
   "kind": "code",
   "code": {
     "engine": "lean",
+    "showGuide": true,
     "referenceLevelId": "level_02",
     "prompt": "参考左侧本次构建的证明树，在右侧填写 by 后的证明代码。",
     "starterCode": "",

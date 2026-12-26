@@ -84,11 +84,11 @@ class RealLeanTests(unittest.TestCase):
     def test_proof_introduction_uses_real_lean_propositions_and_proofs(self):
         level = load_levels(ROOT / "levels")["level_02"]
         declarations = "\n".join(f"variable ({b.name} : {b.type})" for b in level.contexts[0].bindings)
-        commands = "\n".join(f"#check {card.checkTarget}" for card in level.introduction.cards if card.category != "operation")
+        commands = "\n".join(f"#check {card.checkTarget}" for card in level.tutorial.cards)
         result = self.lean.run_command(declarations + "\n" + commands)
         self.assertFalse(any(message["severity"] == "error" for message in result["messages"]))
         self.assertEqual([message["data"] for message in result["messages"] if message["severity"] == "info"],
-                         ["Prop : Type", "P : Prop", "Q : Prop", "hp : P", "P → Q : Prop", "h : P → Q"])
+                         ["Prop : Type", "P : Prop", "h : P"])
 
     def test_original_example_n(self):
         response = self.lean.run_command("variable (n : Nat)\n#check n")

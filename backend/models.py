@@ -42,6 +42,7 @@ class ProofMethod(Model):
     label: str
     kind: Literal["tactic", "term"] = "tactic"
     introduces: Identifier | None = None
+    maxArguments: Literal[1, 2] = 2
     operation: Literal["apply", "exact", "intro"] | None = None
     expression: Identifier | None = None
     codeExamples: list[str] = Field(default_factory=list)
@@ -61,8 +62,8 @@ class TreeExplanation(Model):
 
 class ProofGuideStep(Model):
     text: str = Field(min_length=1)
-    focus: Literal["none", "propositions", "implication", "proof", "apply", "apply_h", "current_goal", "intro", "assumption", "assumptions"]
-    advance: Literal["next", "drop_apply", "drop_h", "drop_intro"] = "next"
+    focus: Literal["none", "propositions", "hypothesis", "implication", "proof", "apply", "exact", "apply_h", "exact_h", "current_goal", "intro", "assumption", "assumptions"]
+    advance: Literal["next", "drop_apply", "drop_exact", "drop_h", "drop_intro"] = "next"
 
 
 class TreeExercise(Model):
@@ -80,8 +81,16 @@ class TreeExercise(Model):
     nextLevelId: Identifier | None = None
 
 
+class ProofStep(Model):
+    targetId: Identifier
+    methodId: Identifier
+    arguments: Annotated[list[Identifier], Field(max_length=2)] = Field(default_factory=list)
+
+
 class CodeExercise(Model):
+    testReferenceSteps: list[ProofStep] = Field(default_factory=list, max_length=32)
     prompt: str
+    showGuide: bool = False
     contextId: Identifier | None = None
     starterCode: str = ""
     allowedMethods: list[ProofMethod]
@@ -121,7 +130,7 @@ class ProofConversion(Model):
 
 class TutorialPage(Model):
     title: str
-    columns: Literal[4, 6] | None = None
+    columns: Literal[2, 4, 6] | None = None
     paragraphs: list[str]
     visibleIds: list[Identifier]
     flipIds: list[Identifier]
@@ -138,9 +147,19 @@ class TutorialEdge(Model):
     labelCardId: Identifier | None = None
 
 
+class TutorialQuestion(Model):
+    prompt: str = Field(min_length=1)
+    choices: list[str] = Field(min_length=2)
+    answer: str
+    explanation: str = Field(min_length=1)
+    reviewCardId: Identifier
+    reviewParagraph: Annotated[int, Field(ge=1)] | None = None
+
+
 class Tutorial(Model):
+    questions: list[TutorialQuestion] = Field(default_factory=list)
     title: str = ""
-    columns: Literal[4, 6] = 4
+    columns: Literal[2, 4, 6] = 4
     diagramLabel: str = "类型关系图，箭头指向对象所属的类型"
     universeLabel: str | None = None
     cards: list[TutorialCard]
@@ -160,12 +179,6 @@ class Level(Model):
     introduction: Tutorial | None = None
     contexts: list[Context] = Field(default_factory=list)
     modules: list[GameModule] = Field(default_factory=list)
-
-
-class ProofStep(Model):
-    targetId: Identifier
-    methodId: Identifier
-    arguments: Annotated[list[Identifier], Field(max_length=2)] = Field(default_factory=list)
 
 
 class InstallMethodRequest(ProofStep):

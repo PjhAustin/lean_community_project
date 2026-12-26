@@ -19,7 +19,7 @@ def step(method, args, target="root"):
 
 class RealTreeTests(unittest.TestCase):
     def setUp(self):
-        self.level = load_levels(ROOT / "levels")["level_02"]
+        self.level = load_levels(ROOT / "tests/fixtures/proof/levels")["level_02"]
         self.lean = LeanInterface()
 
     def test_intro_adds_a_local_proof_only_after_lean_accepts_it(self):
@@ -123,6 +123,7 @@ class RealTreeTests(unittest.TestCase):
 class TreeHTTPTests(unittest.IsolatedAsyncioTestCase):
     async def test_real_tree_endpoints_and_stateless_replay(self):
         async with app.router.lifespan_context(app):
+            app.state.adapter.levels = load_levels(ROOT / "tests/fixtures/proof/levels")
             url = "/api/levels/level_02/tree"
             status, initial = await exchange("GET", url + "/state")
             self.assertEqual(status, 200)

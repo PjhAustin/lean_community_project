@@ -16,10 +16,13 @@ export function codeGuide(root: HTMLElement, editor: HTMLElement, steps: ProofSt
   const firstBlock = root.querySelector<HTMLElement>(`.proof-method[data-method-for="${CSS.escape(first.targetId)}"]`);
   const label = method?.label ?? first.methodId;
   const command = formatStep(first, new Map(methods.map(item => [item.id, item])));
+  const instruction = steps.length === 1
+    ? `证明树中只有一步：\`${command}\`。先写方法名，空一格，再写证明名。`
+    : `我们在证明树中使用的第一步是 \`${command}\`，试着把它写进代码里！`;
   const guide = proofGuide([
     {text: "接下来，我们要将我们的证明逻辑写成**代码**！", focus: "none", advance: "next"},
     {text: `点击“方法册”中的 \`${label}\`，查看它对应的证明语句！`, focus: "method", advance: "click_method"},
-    {text: `我们在证明树中使用的第一步是 \`${command}\`，试着把它写进代码里！\n\n只填写 by 后的内容；代码检查由你点击“提交检查”进行。`, focus: "code", advance: "next"},
+    {text: `${instruction}\n\n只填写 \`by\` 后的内容。写好后，点击「提交检查」。`, focus: "code", advance: "next"},
   ], focus => {
     if (focus === "method") return [button];
     if (focus === "code") return [examples, firstBlock, editor].filter((el): el is HTMLElement => Boolean(el));

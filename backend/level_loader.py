@@ -21,6 +21,15 @@ def validate_tutorial(tutorial: Tutorial, level: Level) -> None:
             raise ValueError("Invalid tutorial lead-in placement")
         if page.conversion and (page.conversion.afterId not in page.flipIds or cards[page.conversion.afterId].category != "proof"):
             raise ValueError("Conversion must follow a proof card on this page")
+    for question in tutorial.questions:
+        if (question.answer not in question.choices or len(set(question.choices)) != len(question.choices)
+                or any(not choice.strip() for choice in question.choices)):
+            raise ValueError("Invalid tutorial question choices or answer")
+        matching = [page for page in tutorial.pages if question.reviewCardId in page.flipIds]
+        if len(matching) != 1:
+            raise ValueError("Review card must identify exactly one tutorial page")
+        if question.reviewParagraph and question.reviewParagraph > len(matching[0].paragraphs):
+            raise ValueError("Missing tutorial review paragraph")
     for card in tutorial.cards:
         if card.contextId not in {context.id for context in level.contexts}:
             raise ValueError("Missing tutorial Lean context")
@@ -75,8 +84,11 @@ def load_levels(directory: Path) -> dict[str, Level]:
             if level.kind == "tree" and exercise.engine == "lean":
                 if exercise.goalVisualTypeKey is None:
                     raise ValueError("Live tree requires a visual goal color reference")
-                if any(step.advance == "drop_apply" for step in exercise.guide) and not any(m.id == "apply" and m.operation == "apply" for m in methods):
-                    raise ValueError("Proof guide requires the apply method")
+                for operation in ("apply", "exact"):
+                    if any(step.advance == f"drop_{operation}" for step in exercise.guide) and not any(
+                        m.id == operation and m.operation == operation for m in methods
+                    ):
+                        raise ValueError(f"Proof guide requires the {operation} method")
                 if any(step.advance == "drop_h" for step in exercise.guide) and not any(m.id == "h" and m.kind == "term" for m in methods):
                     raise ValueError("Proof guide requires the h term")
                 tactics = {m.id for m in methods if m.kind == "tactic"}
@@ -120,7 +132,7 @@ def load_levels(directory: Path) -> dict[str, Level]:
     if not levels:
         raise ValueError("No level configuration found")
     for level in levels.values():
-        if level.tutorial and level.tutorial.nextLevelId not in levels:
+        if level.tutorial and level.tutorial.nextLevelId is not None and level.tutorial.nextLevelId not in levels:
             raise ValueError("Missing tutorial next level")
         if level.code and level.code.referenceLevelId:
             source = levels.get(level.code.referenceLevelId)

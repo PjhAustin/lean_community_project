@@ -24,7 +24,7 @@ def exercise_level(kind):
 
 class KindValidationTests(unittest.TestCase):
     def test_explanation_references_registered_methods(self):
-        data = json.loads((Path(__file__).resolve().parents[1] / "levels/level_02.json").read_text())
+        data = json.loads((Path(__file__).resolve().parents[1] / "tests/fixtures/proof/levels/level_02.json").read_text())
         tree = data["tree"]
         tree.pop("nextLevelId")
         with tempfile.TemporaryDirectory() as directory:
@@ -38,7 +38,7 @@ class KindValidationTests(unittest.TestCase):
 
     def test_introduction_cannot_reference_missing_cards_or_skip_to_another_level(self):
         import copy
-        original = json.loads((Path(__file__).resolve().parents[1] / "levels/level_02.json").read_text())
+        original = json.loads((Path(__file__).resolve().parents[1] / "tests/fixtures/proof/levels/level_02.json").read_text())
         original["tree"].pop("nextLevelId")
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "level.json"

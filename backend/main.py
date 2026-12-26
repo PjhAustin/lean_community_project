@@ -76,7 +76,11 @@ def get_level(level_id: str, request: Request):
         raise UnknownModuleError("未找到指定关卡。")
     if level.code and level.code.referenceLevelId:
         source = request.app.state.adapter.levels[level.code.referenceLevelId]
-        return level.model_copy(update={"code": level.code.model_copy(update={"allowedMethods": source.tree.methods})})
+        code = level.code.model_copy(update={
+            "allowedMethods": source.tree.methods,
+            "testReferenceSteps": level.code.testReferenceSteps if request.app.state.catalog.unlockAll else [],
+        })
+        return level.model_copy(update={"code": code})
     return level
 
 

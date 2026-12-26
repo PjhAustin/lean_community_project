@@ -17,8 +17,29 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   await page.screenshot({ path: out + '/chapters.png', fullPage: true });
   await page.locator('.chapter-card').first().click();
   await page.locator('.chapter-tree').waitFor();
-  assert.equal(await page.locator('.node-circle').count(), 3);
+  assert.deepEqual(await page.locator('.node-circle').allTextContents(), ['1.1', '1.2', '1.3', '1.4', '1.4.1']);
+  const catalog = await (await page.request.get('http://127.0.0.1:8000/api/chapters')).json();
+  assert.equal(await page.locator('.node-circle:disabled').count(), catalog.unlockAll ? 0 : 3);
+  const cards = await page.locator('.tree-node').evaluateAll(items => items.map(item => item.getBoundingClientRect()));
+  assert.ok(cards[2].top - cards[3].bottom > 10, 'levels should have room for the connecting line');
+  assert.ok(cards[4].left > cards[3].right);
+  assert.equal(Math.round(cards[4].top + cards[4].height / 2), Math.round(cards[3].top + cards[3].height / 2));
   assert.equal(await page.locator('.node-circle').first().isEnabled(), true);
+  if (catalog.unlockAll) {
+   await page.locator('[data-level-id="level_01_4_1"]').click();
+   await page.getByRole('button', {name: '进入关卡', exact: true}).click();
+   await page.locator('.proof-guide[data-kind="code"]').waitFor();
+   assert.match(await page.locator('.reference-tree-pane .pane-title').innerText(), /示例证明树/);
+   await page.locator('.proof-guide button').click();
+   await page.locator('.method-code-button[data-method-id="exact"]').click();
+   await page.getByRole('button', {name:'开始编写'}).click();
+   await page.locator('#proof-code').fill('exact h');
+   await page.getByRole('button', {name:'提交检查'}).click();
+   await page.locator('.info-summary.is-success').waitFor();
+   await page.getByRole('button', {name:'返回关卡树'}).click();
+   await page.locator('.tree-node-completed [data-level-id="level_01_4_1"]').waitFor();
+   assert.equal(await page.locator('[data-level-id="level_01_4"]').getAttribute('data-status'), 'available');
+  }
   await page.locator('.node-circle').first().click();
   await page.locator('.markdown h2').waitFor();
   assert.match(await page.locator('.markdown').innerText(), /Nat/);

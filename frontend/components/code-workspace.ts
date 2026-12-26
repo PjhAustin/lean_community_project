@@ -44,11 +44,12 @@ function renderGutter(gutter: HTMLElement, source: string, errorLine: number | n
   }
 }
 
-export function codeWorkspace(level: Level, colors: Colors, onNavigate?: (id: string) => void, signal?: AbortSignal): HTMLElement {
+export function codeWorkspace(level: Level, colors: Colors, onNavigate?: (id: string) => void, signal?: AbortSignal, onComplete?: () => void): HTMLElement {
   const root = element("section", "code-workspace");
   const exercise = level.code!;
-  const proof = exercise.referenceLevelId ? getProof(exercise.referenceLevelId) : undefined;
-  if (!proof) {
+  const playerProof = exercise.referenceLevelId ? getProof(exercise.referenceLevelId) : undefined;
+  const proof = playerProof ?? exercise.testReferenceSteps;
+  if (!proof?.length) {
     const empty = element("div", "empty-state-card");
     empty.append(
       element("h2", "", "尚未完成前置关卡"),
@@ -63,13 +64,14 @@ export function codeWorkspace(level: Level, colors: Colors, onNavigate?: (id: st
   }
 
   const treePane = element("section", "reference-tree-pane");
-  treePane.setAttribute("aria-label", "前置关卡证明树，只读");
+  const treeTitle = playerProof ? "前置关卡证明树" : "示例证明树";
+  treePane.setAttribute("aria-label", treeTitle + "，只读");
   const codePane = element("section", "code-input-pane");
   codePane.setAttribute("aria-label", "证明代码输入区");
   const infoPane = element("section", "lean-info-pane");
   infoPane.setAttribute("aria-label", "Lean Info");
 
-  treePane.append(element("h2", "pane-title", "前置关卡证明树 · 只读"));
+  treePane.append(element("h2", "pane-title", treeTitle + " · 只读"));
   codePane.append(element("h2", "pane-title", "证明代码"));
   infoPane.append(element("h2", "pane-title", "Lean Info"));
 
@@ -176,6 +178,8 @@ export function codeWorkspace(level: Level, colors: Colors, onNavigate?: (id: st
     stamp.textContent = "正在验证当前提交…";
     try {
       const state = await submitControlledCode(level.id, editor.value, proof);
+      if (signal?.aborted) return;
+      if (state.complete) onComplete?.();
       currentErrorLine = state.errorLine;
       syncEditorOverlay();
       showInfo(state);
@@ -228,7 +232,7 @@ export function codeWorkspace(level: Level, colors: Colors, onNavigate?: (id: st
       stamp.textContent = "Lean 初始证明状态";
       editor.readOnly = false;
       submit.disabled = false;
-      if (level.id === "level_02_1") {
+      if (level.code?.showGuide) {
         codeGuide(root, editorShell, reference.state.steps, reference.level.tree!.methods, signal);
       }
     } catch (error) {

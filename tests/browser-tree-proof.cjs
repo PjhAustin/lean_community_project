@@ -14,7 +14,7 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   page.on('pageerror', error => errors.push(error.message));
   page.on('request', req => { if (req.url().endsWith('/tree/apply')) submissions.push(req.postDataJSON()); });
   const open = async () => {
-   await page.goto('http://127.0.0.1:8000');
+   await page.goto('http://127.0.0.1:8001');
    await page.locator('.chapter-card').first().click();
    await page.locator('.node-circle[data-level-id="level_02"]').click();
    await page.getByRole('button', { name: '进入关卡', exact: true }).click();
@@ -144,7 +144,7 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   await page.getByRole('button', { name: '收起方法册' }).click();
   assert.match(await feedback.innerText(), /所有目标已解决/);
   await page.getByRole('button', { name: '展开方法册' }).click();
-  const catalog = await (await page.request.get('http://127.0.0.1:8000/api/chapters')).json();
+  const catalog = await (await page.request.get('http://127.0.0.1:8001/api/chapters')).json();
   assert.deepEqual(catalog.completedLevelIds, ['level_01']);
   assert.deepEqual(errors, []);
   console.log('Real Lean browser proof passed: locked tutorial prefix, rejected replacement/slot drag/Delete, undo floor and reset checkpoint, editable P continuation, zoom drop, undo/redo, exact hp and apply hp, wrong term repair. Screenshots: ' + out);

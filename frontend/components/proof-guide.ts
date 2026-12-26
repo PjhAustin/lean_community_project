@@ -41,6 +41,7 @@ export function proofGuide<S extends SpotlightStep>(steps: S[], targets: (focus:
   document.body.append(overlay);
   document.body.classList.add('has-proof-guide');
   const step = () => steps[index]!;
+  const focusSource = () => ['click_method', 'drop_intro', 'drop_exact'].includes(step().advance) || step().focus === 'exact_h';
   const holes = () => targets(step().focus).filter(el => el.isConnected);
   const inside = (target: EventTarget | null) => target instanceof Node && (panel.contains(target) || holes().some(el => el.contains(target)));
   const update = (previous?: DOMRect) => {
@@ -110,13 +111,13 @@ export function proofGuide<S extends SpotlightStep>(steps: S[], targets: (focus:
     }
     panel.scrollTop = 0;
     update(previous);
-    const focusTarget = ["click_method", "drop_intro"].includes(step().advance) ? targets[0] : null;
+    const focusTarget = focusSource() ? targets[0] : null;
     (focusTarget ?? (next.hidden ? panel : next)).focus({preventScroll: true});
   };
   next.addEventListener('click', () => {if (step().advance !== 'next') return; if (index < steps.length-1) {index++; show();} else done();});
   const focus = (event: FocusEvent) => {
     if (!active || inside(event.target)) return;
-    const method = ["click_method", "drop_intro"].includes(step().advance) ? holes()[0] : null;
+    const method = focusSource() ? holes()[0] : null;
     (method ?? (next.hidden ? panel : next)).focus({preventScroll:true});
   };
   const blockOutside = (event: Event) => {
@@ -127,7 +128,7 @@ export function proofGuide<S extends SpotlightStep>(steps: S[], targets: (focus:
   };
   const keyboard = (event: KeyboardEvent) => {
     if (!active) return;
-    if (!inside(event.target) || (!options.allowTargetKeyboard && step().advance !== "drop_intro" && !panel.contains(event.target as Node) && (event.key === 'Enter' || event.key === ' '))) {
+    if (!inside(event.target) || (!options.allowTargetKeyboard && !focusSource() && !panel.contains(event.target as Node) && (event.key === 'Enter' || event.key === ' '))) {
       event.preventDefault(); event.stopImmediatePropagation();
     }
   };
@@ -166,8 +167,14 @@ export function proofGuide<S extends SpotlightStep>(steps: S[], targets: (focus:
   return {
     get active() {return active;},
     accepts(methodId: string, arity: number) {
-      if (active && step().advance === 'drop_intro') return methodId === 'intro';
-      return active && (step().advance === 'drop_apply' ? methodId === 'apply' && arity === 1 : step().advance === 'drop_h' && methodId === 'h');
+      if (!active) return false;
+      switch (step().advance) {
+        case 'drop_intro': return methodId === 'intro';
+        case 'drop_apply': return methodId === 'apply' && arity === 1;
+        case 'drop_exact': return methodId === 'exact' && arity === 1;
+        case 'drop_h': return methodId === 'h';
+        default: return false;
+      }
     },
     get waitingForIntro() {return active && step().advance === 'drop_intro';},
     get waitingForH() {return active && step().advance === 'drop_h';},
@@ -178,7 +185,7 @@ export function proofGuide<S extends SpotlightStep>(steps: S[], targets: (focus:
       }
     },
     completeDrop() {
-      if (active && step().advance === 'drop_apply') {
+      if (active && (step().advance === 'drop_apply' || step().advance === 'drop_exact')) {
         if (index < steps.length-1) {index++; show();} else done();
       }
     },

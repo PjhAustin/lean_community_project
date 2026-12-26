@@ -12,7 +12,7 @@ const {chromium} = createRequire(path.join(path.resolve(process.argv[2]),'tools.
   const errors=[],requests=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('request',r=>{if(r.url().endsWith('/tree/apply')) requests.push(r.postDataJSON());});
-  await page.goto('http://127.0.0.1:8000');
+  await page.goto('http://127.0.0.1:8001');
   await page.locator('.chapter-card').first().click();
   await page.locator('[data-level-id="level_02"]').click();
   await page.getByRole('button',{name:'进入关卡',exact:true}).click();

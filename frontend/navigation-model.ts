@@ -13,7 +13,7 @@ export interface Chapter {
   nodes: LevelNode[];
 }
 
-export interface Catalog { chapters: Chapter[]; completedLevelIds: string[] }
+export interface Catalog { chapters: Chapter[]; completedLevelIds: string[]; unlockAll?: boolean }
 
 export function isAvailable(node: LevelNode, completed: string[]): boolean {
   return node.prerequisites.every(id => completed.includes(id));
@@ -35,7 +35,8 @@ export function layoutNodes(nodes: LevelNode[]): Map<string, { x: number; y: num
     return depth;
   };
   nodes.forEach(node => visit(node.id));
-  const maxDepth = Math.max(0, ...depths.values());
+  // Side exercises inherit their anchor's row in place() and need no extra height.
+  const maxDepth = Math.max(0, ...nodes.filter(node => !node.rightOf).map(node => depths.get(node.id)!));
   const result = new Map<string, { x: number; y: number }>();
   for (let depth = 0; depth <= maxDepth; depth++) {
     const row = nodes.filter(node => depths.get(node.id) === depth);

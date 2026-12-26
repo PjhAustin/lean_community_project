@@ -68,7 +68,7 @@ export function buildReadOnlyTree(level: Level, colors: Colors, state: TreeState
   };
 
   board.append(build(exercise.rootGoal.id));
-  const note = element("p", "exercise-feedback", "本次构建的证明树（只读）。");
+  const note = element("p", "exercise-feedback", "证明树仅供对照，请在编辑区填写代码。");
   root.append(element("p", "readonly-prompt", exercise.prompt), context, board, note);
   return root;
 }

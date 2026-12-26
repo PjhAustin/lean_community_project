@@ -13,7 +13,7 @@ import {
   summarizeLeanError,
 } from '../dist/components/proof-feedback.js';
 
-const { tree } = JSON.parse(readFileSync(new URL('../../levels/level_02.json', import.meta.url)));
+const { tree } = JSON.parse(readFileSync(new URL('../../tests/fixtures/proof/levels/level_02.json', import.meta.url)));
 
 const methods = new Map([
   ['apply', { id: 'apply', label: 'apply', kind: 'tactic', operation: 'apply', expression: null, codeExamples: [] }],

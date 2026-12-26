@@ -1,3 +1,4 @@
+import { quizView } from "./tutorial-quiz.js";
 import { icon } from "./graphics.js";
 import type { Colors, Tutorial } from "../models.js";
 import { categoryColor, moduleColor } from "../color-resolver.js";
@@ -16,7 +17,27 @@ export function tutorialView(tutorial: Tutorial, colors: Colors, onComplete?: ()
   let observer: ResizeObserver | undefined;
 
   signal?.addEventListener("abort", () => observer?.disconnect(), {once: true});
-  const render = () => {
+  const questions = tutorial.questions ?? [];
+  let quiz: HTMLElement | undefined;
+  let reviewTrigger: HTMLButtonElement | undefined;
+  const showQuiz = () => {
+    observer?.disconnect();
+    quiz ??= quizView(questions, ({reviewCardId: cardId, reviewParagraph}, trigger) => {
+      reviewTrigger = trigger;
+      pageIndex = tutorial.pages.findIndex(page => page.flipIds.includes(cardId));
+      render(cardId, reviewParagraph);
+    }, onComplete, signal);
+    root.dataset.page = "quiz";
+    root.replaceChildren(quiz);
+    if (reviewTrigger) {
+      reviewTrigger.focus({preventScroll: true});
+      reviewTrigger.closest(".quiz-card")?.scrollIntoView({block: "center"});
+      return;
+    }
+    window.scrollTo(0, 0);
+    quiz.querySelector<HTMLElement>("h1")?.focus({preventScroll: true});
+  };
+  const render = (reviewId?: string, reviewParagraph?: number | null) => {
     observer?.disconnect();
     const page = tutorial.pages[pageIndex]!;
     root.dataset.page = String(pageIndex + 1);
@@ -160,7 +181,7 @@ export function tutorialView(tutorial: Tutorial, colors: Colors, onComplete?: ()
       if (!root.isConnected || signal?.aborted) { observer?.disconnect(); return; }
       if (initialPosition && viewport.clientWidth) {
         initialPosition = false;
-        const first = nodes.get(page.flipIds[0] ?? "");
+        const first = nodes.get(reviewId ?? page.flipIds[0] ?? "");
         const center = first ? first.offsetLeft + first.offsetWidth / 2 : diagram.offsetWidth / 2;
         viewport.scrollLeft = center + diagram.offsetLeft - viewport.clientWidth / 2;
       }
@@ -194,7 +215,7 @@ export function tutorialView(tutorial: Tutorial, colors: Colors, onComplete?: ()
       }
     };
     // On narrow screens, start at the first required card without scrolling the page.
-    const first = page.flipIds[0];
+    const first = reviewId ?? page.flipIds[0];
     const initialCard = first && nodes.get(first);
     if (initialCard) requestAnimationFrame(() => {
       if (!viewport.isConnected || viewport.scrollWidth <= viewport.clientWidth) return;
@@ -215,11 +236,33 @@ export function tutorialView(tutorial: Tutorial, colors: Colors, onComplete?: ()
           window.scrollTo(0, 0);
           root.querySelector<HTMLElement>("h1")?.focus({preventScroll: true});
         }, "left", root);
+      } else if (questions.length) {
+        void transitionView(showQuiz, "left", root);
       } else { observer?.disconnect(); onComplete?.(); }
     });
     const sectionTitle = tutorial.title ? element("p", "tutorial-section-title", tutorial.title) : null;
     root.replaceChildren(...(sectionTitle ? [sectionTitle] : []), heading, prose, viewport, ...(conversion ? [conversion] : []), footer);
     sync();
+    if (reviewId && initialCard) {
+      const bar = element("div", "tutorial-review-bar");
+      const back = element("button", "check-button", "返回答题");
+      back.prepend(icon("back"));
+      back.addEventListener("click", showQuiz);
+      bar.append(back);
+      footer.remove();
+      root.prepend(bar);
+      const paragraph = reviewParagraph ? prose.querySelectorAll("p")[reviewParagraph - 1] : null;
+      if (paragraph) {
+        const mark = element("mark");
+        mark.append(...Array.from(paragraph.childNodes));
+        paragraph.append(mark);
+        paragraph.tabIndex = -1;
+      }
+      const target = paragraph ?? initialCard;
+      target.classList.add("review-target");
+      target.focus({preventScroll: true});
+      target.scrollIntoView({block: "center", inline: "center"});
+    }
     // Draw links and align the first card before the next-page snapshot is taken.
     queueMicrotask(draw);
   };

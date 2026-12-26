@@ -23,11 +23,11 @@ def validated_reference(source: Level, steps: list[ProofStep], lean: LeanInterfa
 
 def check_code(source_level: Level, source: str, reference_steps: list[ProofStep], lean: LeanInterface):
     exercise = source_level.tree
-    operations = {method.operation for method in exercise.methods if method.kind == "tactic"}
+    operations = {method.operation: method.maxArguments for method in exercise.methods if method.kind == "tactic"}
     terms = {method.expression for method in exercise.methods if method.kind == "term"}
     lines = [(index, text.strip()) for index, text in enumerate(source.splitlines(), 1) if text.strip()]
     if not lines or len(lines) > 32:
-        raise InvalidProofCode("请输入 1 至 32 行证明代码，每行一条 apply 或 exact。")
+        raise InvalidProofCode("请填写 1 至 32 行证明代码，每行使用一个本关允许的方法。")
     commands = []
     # Entire input is checked before Lean starts. Only identifiers separated
     # by spaces/tabs are accepted, then rebuilt from whitelisted tokens.
@@ -37,6 +37,8 @@ def check_code(source_level: Level, source: str, reference_steps: list[ProofStep
         tokens = text.split()
         if tokens[0] not in operations or any(token not in terms for token in tokens[1:]):
             raise InvalidProofCode(f"第 {index} 行：使用了本关未允许的方法或项。")
+        if len(tokens) - 1 > operations[tokens[0]]:
+            raise InvalidProofCode(f"第 {index} 行：本关的 {tokens[0]} 后只需要一个证明名。")
         commands.append(" ".join(tokens))
     validated_reference(source_level, reference_steps, lean)
     context = next(c for c in source_level.contexts if c.id == exercise.contextId)

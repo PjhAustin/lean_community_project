@@ -94,15 +94,53 @@ class HTTPTests(unittest.IsolatedAsyncioTestCase):
         status, _ = await exchange("GET", "/api/levels/missing")
         self.assertEqual(status, 404)
 
-    async def test_second_level_starts_with_four_reading_pages(self):
+    async def test_second_level_introduces_a_proposition_and_its_proof(self):
         status, level = await exchange("GET", "/api/levels/level_02")
         self.assertEqual(status, 200)
-        self.assertEqual(level["kind"], "tree")
-        self.assertEqual(level["tree"]["rootGoal"]["expression"], "Q")
-        intro = level["introduction"]
-        self.assertEqual([page["flipIds"] for page in intro["pages"]], [[], ["proof_hp"], ["implication", "proof_h"], ["tactic_exact", "tactic_apply"]])
-        self.assertIsNone(intro["nextLevelId"])
-        self.assertEqual(intro["pages"][-1]["buttonLabel"], "进入证明操作")
+        self.assertEqual(level["kind"], "tutorial")
+        self.assertIsNone(level["tree"])
+        self.assertIsNone(level["code"])
+        tutorial = level["tutorial"]
+        self.assertEqual([p["flipIds"] for p in tutorial["pages"]], [["proposition_p"], ["proof_h"]])
+        self.assertEqual(tutorial["questions"], [])
+        self.assertEqual(tutorial["nextLevelId"], "level_03")
+        self.assertEqual(tutorial["pages"][-1]["buttonLabel"], "进入下一关")
+        for suffix in ("", "/introduction"):
+            status, _ = await exchange("GET", "/api/levels/level_02_1" + suffix)
+            self.assertEqual(status, 404)
+
+    async def test_hypotheses_and_goals_tutorial(self):
+        status, level = await exchange("GET", "/api/levels/level_03")
+        self.assertEqual(status, 200)
+        self.assertEqual(level["kind"], "tutorial")
+        tutorial = level["tutorial"]
+        self.assertEqual([p["flipIds"] for p in tutorial["pages"]], [["hypothesis"], ["goal"]])
+        expressions = {card["id"]: card["expression"] for card in tutorial["cards"]}
+        self.assertEqual([expressions[i] for i in tutorial["pages"][1]["visibleIds"]],
+                         ["P : Prop", "h : P", "⊢ P"])
+        self.assertEqual(tutorial["questions"], [])
+        self.assertEqual(tutorial["nextLevelId"], "level_01_4")
+        self.assertEqual(tutorial["pages"][-1]["buttonLabel"], "进入下一关")
+        status, introduction = await exchange("GET", "/api/levels/level_03/introduction")
+        self.assertEqual(status, 200)
+        self.assertIn("已知条件与证明目标", introduction)
+
+    async def test_exact_in_one_step(self):
+        path = "/api/levels/level_01_4"
+        status, state = await exchange("GET", path + "/tree/state")
+        self.assertEqual(status, 200)
+        goal = state["nodes"][0]
+        self.assertEqual(goal["expression"], "P")
+        self.assertIn("h : P", goal["context"])
+        step = {"targetId": goal["id"], "methodId": "exact", "arguments": ["h"], "steps": []}
+        status, _ = await exchange("POST", path + "/tree/apply", {**step, "arguments": ["h", "h"]})
+        self.assertEqual(status, 422)
+        status, result = await exchange("POST", path + "/tree/apply", step)
+        self.assertEqual(status, 200)
+        self.assertTrue(result["complete"])
+        self.assertEqual(len(result["steps"]), 1)
+        self.assertIn("exact h", result["source"])
+        self.assertNotIn("sorry", result["source"])
 
     async def test_serves_frontend_assets(self):
         status, page = await exchange("GET", "/")
@@ -152,8 +190,13 @@ class HTTPTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((intro["id"], intro["label"]), ("level_03_2", "3.2"))
         self.assertEqual(intro["prerequisites"], [first["id"]])
         self.assertEqual(catalog["completedLevelIds"], ["level_01"])
+        self.assertEqual([n["id"] for n in catalog["chapters"][0]["nodes"]], ["level_01", "level_02", "level_03", "level_01_4", "level_01_4_1"])
+        code = catalog["chapters"][0]["nodes"][4]
+        self.assertEqual((code["label"], code["rightOf"], code["prerequisites"]), ("1.4.1", "level_01_4", ["level_01_4"]))
+        self.assertEqual(catalog["chapters"][0]["nodes"][3]["prerequisites"], ["level_03"])
         self.assertEqual(catalog["chapters"][0]["nodes"][0]["prerequisites"], [])
         self.assertEqual(catalog["chapters"][0]["nodes"][1]["prerequisites"], ["level_01"])
+        self.assertEqual(catalog["chapters"][0]["nodes"][2]["prerequisites"], ["level_02"])
         status, introduction = await exchange("GET", "/api/levels/level_01/introduction")
         self.assertEqual(status, 200)
         self.assertIn("# 认识类型与项", introduction)

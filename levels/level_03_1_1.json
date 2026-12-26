@@ -5,7 +5,10 @@
   "code": {
     "engine": "lean",
     "referenceLevelId": "level_03_1",
-    "prompt": "对照左侧的 3.1 证明树，把你拖入的方法和填入的证明写在 by 后面。",
+    "testReferenceSteps": [
+      { "targetId": "root", "methodId": "exact", "arguments": ["h"] }
+    ],
+    "prompt": "对照左侧的 3.1 证明树，把方法和空位中的证明写在 by 后面。",
     "starterCode": "",
     "allowedMethods": []
   }

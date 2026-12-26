@@ -13,7 +13,7 @@ REFERENCE = [ProofStep(targetId="root", methodId="exact", arguments=["h", "hp"])
 
 class RealCodeTests(unittest.TestCase):
     def setUp(self):
-        self.level = load_levels(ROOT / "levels")["level_02"]
+        self.level = load_levels(ROOT / "tests/fixtures/proof/levels")["level_02"]
         self.lean = LeanInterface()
 
     def test_two_proofs_and_partial_goal(self):
@@ -52,6 +52,36 @@ class RealCodeTests(unittest.TestCase):
 
 
 class CodeHTTPTests(unittest.IsolatedAsyncioTestCase):
+    async def test_first_code_lesson_and_temporary_access(self):
+        async with app.router.lifespan_context(app):
+            path = "/api/levels/level_01_4_1"
+            status, source = await exchange("GET", "/api/levels/level_01_4")
+            self.assertEqual(source["tree"]["nextLevelId"], "level_01_4_1")
+            app.state.catalog = app.state.catalog.model_copy(update={"unlockAll": True})
+            status, level = await exchange("GET", path)
+            self.assertEqual(status, 200)
+            code = level["code"]
+            self.assertTrue(code["showGuide"])
+            self.assertEqual(code["starterCode"], "")
+            self.assertEqual(code["referenceLevelId"], source["id"])
+            self.assertEqual([m["id"] for m in code["allowedMethods"]], ["exact", "h"])
+            steps = code["testReferenceSteps"]
+            status, ref = await exchange("POST", path + "/code/reference", {"steps": steps})
+            self.assertEqual(status, 200)
+            self.assertTrue(ref["state"]["complete"])
+            self.assertEqual(ref["initial"]["nodes"][0]["expression"], "P")
+            self.assertIn("h : P", ref["initial"]["nodes"][0]["context"])
+            for invalid in ("apply h", "exact hp", "exact h h"):
+                status, _ = await exchange("POST", path + "/code/check", {"source": invalid, "referenceSteps": steps})
+                self.assertEqual(status, 422)
+            app.state.catalog = app.state.catalog.model_copy(update={"unlockAll": False})
+            status, normal = await exchange("GET", path)
+            self.assertEqual(normal["code"]["testReferenceSteps"], [])
+            status, result = await exchange("POST", path + "/code/check", {"source": "exact h", "referenceSteps": steps})
+            self.assertEqual(status, 200)
+            self.assertTrue(result["complete"])
+            self.assertEqual(result["goals"], [])
+
     async def test_implication_tree_to_code(self):
         async with app.router.lifespan_context(app):
             tree = "/api/levels/level_03_1"
@@ -91,6 +121,7 @@ class CodeHTTPTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_reference_metadata_and_actual_info(self):
         async with app.router.lifespan_context(app):
+            app.state.adapter.levels = load_levels(ROOT / "tests/fixtures/proof/levels")
             status, level = await exchange("GET", "/api/levels/level_02_1")
             self.assertEqual(status, 200)
             self.assertEqual(level["code"]["referenceLevelId"], "level_02")
@@ -108,6 +139,7 @@ class CodeHTTPTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_missing_reference_and_arbitrary_source_are_not_executed(self):
         async with app.router.lifespan_context(app):
+            app.state.adapter.levels = load_levels(ROOT / "tests/fixtures/proof/levels")
             status, _ = await exchange("POST", "/api/levels/level_02_1/code/reference", {"steps": []})
             self.assertEqual(status, 409)
             status, result = await exchange("POST", "/api/levels/level_02_1/code/check", {"source": "#eval 1"})

@@ -17,6 +17,7 @@ export interface GameModule {
 export interface ProofMethod {
   id: string; label: string; kind: "tactic" | "term";
   introduces?: string | null;
+  maxArguments?: 1 | 2;
   operation: "apply" | "exact" | "intro" | null; expression: string | null;
   codeExamples: string[];
 }
@@ -29,8 +30,8 @@ export interface TreeExplanation {
 
 export interface ProofGuideStep {
   text: string;
-  focus: "none" | "propositions" | "implication" | "proof" | "apply" | "apply_h" | "current_goal" | "intro" | "assumption" | "assumptions";
-  advance: "next" | "drop_apply" | "drop_h" | "drop_intro";
+  focus: "none" | "propositions" | "hypothesis" | "implication" | "proof" | "apply" | "exact" | "apply_h" | "exact_h" | "current_goal" | "intro" | "assumption" | "assumptions";
+  advance: "next" | "drop_apply" | "drop_exact" | "drop_h" | "drop_intro";
 }
 
 export interface TreeExercise {
@@ -58,6 +59,8 @@ export interface TreeState {
   diagnostics: {severity: string; data: string}[]; source: string;
 }
 export interface CodeExercise {
+  testReferenceSteps?: ProofStep[];
+  showGuide?: boolean;
   prompt: string;
   contextId: string;
   starterCode: string;
@@ -72,14 +75,24 @@ export interface CodeInfo {
   diagnostics: {severity: string; data: string}[];
   errorLine: number | null;
 }
+export interface TutorialQuestion {
+  prompt: string;
+  choices: string[];
+  answer: string;
+  explanation: string;
+  reviewCardId: string;
+  reviewParagraph?: number | null;
+}
+
 export interface Tutorial {
+  questions?: TutorialQuestion[];
   title?: string;
-  columns?: 4 | 6;
+  columns?: 2 | 4 | 6;
   diagramLabel?: string;
   universeLabel: string | null;
   cards: (GameModule & {front: string; row: number; column: number; examples: string; note: string})[];
   edges: {fromId: string; toId: string; relation?: "type" | "implication"; labelCardId?: string | null}[];
-  pages: {title: string; columns?: 4 | 6 | null; paragraphs: string[]; visibleIds: string[]; flipIds: string[]; buttonLabel: string;
+  pages: {title: string; columns?: 2 | 4 | 6 | null; paragraphs: string[]; visibleIds: string[]; flipIds: string[]; buttonLabel: string;
     leadIn?: {row: number; column?: number; columnSpan?: number | null; paragraphs: string[]} | null;
     cardPositions?: Record<string, {row: number; column: number; offsetTop?: number}>;
     conversion?: {afterId: string; label: string; inputLabel: string; outputLabel: string} | null;

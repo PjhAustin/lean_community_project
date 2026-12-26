@@ -65,8 +65,8 @@ export function chapterTree(chapter: Chapter, catalog: Catalog, enter: (id: stri
   legend.append(
     element("span", "legend-item legend-completed", "已完成"),
     element("span", "legend-item legend-available", "可挑战"),
-    element("span", "legend-item legend-locked", "未解锁"),
   );
+  if (!catalog.unlockAll) legend.append(element("span", "legend-item legend-locked", "未解锁"));
   const titleLeft = element("div", "tree-heading-text");
   titleLeft.append(element("h1", "", chapter.title));
   title.append(titleLeft);
@@ -76,7 +76,9 @@ export function chapterTree(chapter: Chapter, catalog: Catalog, enter: (id: stri
     main.append(title, empty);
     return main;
   }
-  titleLeft.append(element("p", "", "选择关卡查看介绍。完成前置关卡后，即可解锁下一关。"));
+  titleLeft.append(element("p", "", catalog.unlockAll
+    ? "测试模式下可直接进入任意关卡。"
+    : "选择关卡查看介绍。完成前置关卡后，即可解锁下一关。"));
   title.append(legend);
   const workspace = element("div", "tree-workspace");
   const panel = element("aside", "introduction-panel");
@@ -99,7 +101,11 @@ export function chapterTree(chapter: Chapter, catalog: Catalog, enter: (id: stri
   for (const point of points) { point.x += dx; point.y += dy; }
   const rows = new Set(points.map(point => point.y));
   const columns = Math.max(...Array.from(rows, y => points.filter(p => p.y === y).length));
-  stage.style.minHeight = `${Math.max(360, rows.size * 155)}px`;
+  // Leave space for two-line locked cards and their prerequisite text.
+  const sortedRows = [...rows].sort((a, b) => a - b);
+  const rowGap = Math.min(...sortedRows.slice(1).map((y, i) => y - sortedRows[i]!));
+  const rowSpacing = catalog.unlockAll ? 140 : 164;
+  stage.style.minHeight = `${Math.max(360, rows.size * 155, rowSpacing * 100 / rowGap)}px`;
   stage.style.minWidth = `${Math.max(320, (columns + 1) * 260)}px`;
 
   // Interactive pan & zoom state for the level-map canvas
@@ -262,7 +268,7 @@ export function chapterTree(chapter: Chapter, catalog: Catalog, enter: (id: stri
   svg.setAttribute("aria-hidden", "true");
   for (const node of chapter.nodes) {
     const to = positions.get(node.id)!;
-    const nodeUnlocked = isAvailable(node, catalog.completedLevelIds);
+    const nodeUnlocked = catalog.unlockAll || isAvailable(node, catalog.completedLevelIds);
     for (const prerequisite of node.prerequisites) {
       const from = positions.get(prerequisite)!;
       const line = document.createElementNS(svg.namespaceURI, "line");
@@ -293,7 +299,7 @@ export function chapterTree(chapter: Chapter, catalog: Catalog, enter: (id: stri
 
   chapter.nodes.forEach((node, index) => {
     const position = positions.get(node.id)!;
-    const available = isAvailable(node, catalog.completedLevelIds);
+    const available = catalog.unlockAll || isAvailable(node, catalog.completedLevelIds);
     const completed = catalog.completedLevelIds.includes(node.id);
     const statusKey = !available ? "locked" : completed ? "completed" : "available";
     const statusLabel = !available ? "未解锁" : completed ? "已完成" : "可挑战";
@@ -332,7 +338,7 @@ export function chapterTree(chapter: Chapter, catalog: Catalog, enter: (id: stri
 
     buttons.push(button);
     button.addEventListener("click", async () => {
-      if (!isAvailable(node, catalog.completedLevelIds)) return;
+      if (!available) return;
       if (button.getAttribute("aria-pressed") === "true") {
         closeIntroduction(button);
         return;

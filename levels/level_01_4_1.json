@@ -1,0 +1,16 @@
+{
+  "id": "level_01_4_1",
+  "title": "第 1.4.1 关：用代码证明 P",
+  "kind": "code",
+  "code": {
+    "engine": "lean",
+    "showGuide": true,
+    "referenceLevelId": "level_01_4",
+    "testReferenceSteps": [
+      { "targetId": "root", "methodId": "exact", "arguments": ["h"] }
+    ],
+    "prompt": "对照 1.4 的证明树，在 by 后写出证明 P 的那一步。",
+    "starterCode": "",
+    "allowedMethods": []
+  }
+}

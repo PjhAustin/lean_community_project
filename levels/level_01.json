@@ -33,7 +33,7 @@
         "row": 2,
         "column": 2,
         "description": "用于描述许多常见类型本身的类型。Type 实际上是 Type 0 的简写。",
-        "examples": "",
+        "examples": "Type : Type 1　　Type 1 : Type 2",
         "note": "",
         "visualTypeKey": "type"
       },
@@ -132,9 +132,10 @@
       {
         "title": "认识类型 · Type",
         "paragraphs": [
-          "在 Lean 中，每一个 Term（项）都有自己的类型，而类型本身也有自己的类型。",
-          "许多常见的基础类型都属于 `Type`，而 `Type` 本身则属于更高一级的 `Type 1`。这样的层级关系可以不断向上延伸。",
-          "在这一章，我们先来认识几个基本的类型。"
+          "在 Lean 中，**每一个对象都有自己的类型**。",
+          "更有意思的是，**类型本身也有自己的类型**。例如，自然数类型 Nat 的上一级类型是 Type，而 Type 又属于更高一级的 Type 1。",
+          "这种类型与类型之间的关系，形成了一个**层级结构**。我们可以从 Type 1 出发，逐步向下认识不同的类型。",
+          "接下来，让我们先认识几个常见的基础类型："
         ],
         "visibleIds": [
           "type",
@@ -152,7 +153,9 @@
         "title": "认识项 · Term",
         "paragraphs": [
           "接着，我们可以引入属于某个类型的 Term（项）。",
-          "在 Lean 中，我们使用冒号 `:` 来表示一个 Term 与其类型之间的关系。冒号的左边是 Term，右边则是它所属的类型。"
+          "在 Lean 中，我们使用冒号 `:` 来表示一个 Term 与其类型之间的关系。冒号的左边是 Term，右边则是它所属的类型。",
+          "如果冒号右边是一个命题，**左边的项就是这个命题的证明**。例如，在 `hp : 1 + 1 = 2` 中，`hp` 是等式 `1 + 1 = 2` 的证明。",
+          "已知 `a : Nat`，`a` 表示一个自然数，而 `a = 3` **是一个命题**，它的类型是 `Prop`。"
         ],
         "visibleIds": [
           "type",
@@ -165,7 +168,33 @@
           "term_a",
           "term_p"
         ],
-        "buttonLabel": "进入下一关"
+        "buttonLabel": "开始答题"
+      }
+    ],
+    "questions": [
+      {
+        "prompt": "`Type 1` 本身有类型吗？",
+        "choices": ["有", "没有"],
+        "answer": "有",
+        "explanation": "`Type` 是 `Type 0` 的简写。就像 `Type : Type 1` 一样，再往上一层就有 `Type 1 : Type 2`。图中只画到了 `Type 1`，这个层级还会继续向上延伸。",
+        "reviewCardId": "type",
+        "reviewParagraph": 1
+      },
+      {
+        "prompt": "假设有 `p : 3 > 5`，`p` 的类型是 `Prop` 吗？",
+        "choices": ["是", "不是"],
+        "answer": "不是",
+        "explanation": "看冒号右边，`p` 的类型是 `3 > 5`。这个命题虽然为假，类型仍然是 `Prop`。这里假设 `p` 是它的证明，和课上用 `p : Prop` 表示一个命题的写法不同。",
+        "reviewCardId": "term_p",
+        "reviewParagraph": 3
+      },
+      {
+        "prompt": "已知 `a : Nat`，表达式 `a = 3` 的类型是什么？",
+        "choices": ["Type", "Nat", "Prop"],
+        "answer": "Prop",
+        "explanation": "`a` 和 `3` 都是自然数，类型是 `Nat`。整个等式 `a = 3` 表达的是“a 等于 3”这一命题。即使还不知道它是否成立，也能确定它的类型是 `Prop`。",
+        "reviewCardId": "term_a",
+        "reviewParagraph": 4
       }
     ],
     "nextLevelId": "level_02"

@@ -36,6 +36,7 @@ test('2.1 is to the right of 2.0 at the same height, retaining its prerequisite'
   ];
   const positions = layoutNodes(nodes);
   assert.equal(positions.get('second_code').y, positions.get('second').y);
+  assert.equal(positions.get('second').y, layoutNodes(nodes.slice(0, 2)).get('second').y);
   assert.ok(positions.get('second_code').x > positions.get('second').x);
   assert.equal(isAvailable(nodes[2], []), false);
   assert.equal(isAvailable(nodes[2], ['second']), true);
