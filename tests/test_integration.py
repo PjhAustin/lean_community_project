@@ -72,7 +72,7 @@ class RealLeanTests(unittest.TestCase):
         self.assertTrue(any(m["severity"] == "error" for m in response["messages"]))
 
     def test_tutorial_card_types_match_real_lean_in_their_context(self):
-        level = load_levels(ROOT / "levels")["level_01"]
+        level = load_levels(ROOT / "levels")["level_01_1"]
         bindings = level.contexts[0].bindings
         declarations = "\n".join(f"variable ({binding.name} : {binding.type})" for binding in bindings)
         commands = "\n".join(f"#check {card.checkTarget}" for card in level.tutorial.cards)
@@ -82,7 +82,7 @@ class RealLeanTests(unittest.TestCase):
                          ["Type : Type 1", "Nat : Type", "Prop : Type", "a : Nat", "p : Prop"])
 
     def test_proof_introduction_uses_real_lean_propositions_and_proofs(self):
-        level = load_levels(ROOT / "levels")["level_02"]
+        level = load_levels(ROOT / "levels")["level_01_2"]
         declarations = "\n".join(f"variable ({b.name} : {b.type})" for b in level.contexts[0].bindings)
         commands = "\n".join(f"#check {card.checkTarget}" for card in level.tutorial.cards)
         result = self.lean.run_command(declarations + "\n" + commands)

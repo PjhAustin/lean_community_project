@@ -44,11 +44,11 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
 
   // Synthetic exercise metadata exercises framework UI only. No new levels
   // are installed, and no successful Lean/proof response is fabricated.
-  const base = { id: 'level_01', title: '框架测试占位', markdownFile: null, modules: [], tree: null, code: null };
+  const base = { id: 'level_01_1', title: '框架测试占位', markdownFile: null, modules: [], tree: null, code: null };
   let fixture = { ...base, kind: 'tree', tree: { prompt: '树形框架测试', contextId: 'ctx', rootGoal: { id: 'root', expression: '目标占位' }, methods: [{ id: 'method_a', label: '方法占位' }] } };
   const submissions = [];
-  await page.route('**/api/levels/level_01', route => route.fulfill({ json: fixture }));
-  await page.route('**/api/levels/level_01/tree/apply', route => {
+  await page.route('**/api/levels/level_01_1', route => route.fulfill({ json: fixture }));
+  await page.route('**/api/levels/level_01_1/tree/apply', route => {
    submissions.push(route.request().postDataJSON());
    return route.fulfill({ status: 501, json: { error: { code: 'PROOF_ENGINE_NOT_CONFIGURED' } } });
   });
@@ -61,7 +61,7 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
 
   fixture = { ...base, kind: 'code', code: { prompt: '代码框架测试', contextId: 'ctx', starterCode: '', allowedMethods: [{ id: 'method_a', label: '方法占位' }] } };
   let codeBody;
-  await page.route('**/api/levels/level_01/code/check', route => {
+  await page.route('**/api/levels/level_01_1/code/check', route => {
    codeBody = route.request().postDataJSON();
    return route.fulfill({ status: 501, json: { error: { code: 'PROOF_ENGINE_NOT_CONFIGURED' } } });
   });

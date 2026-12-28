@@ -18,7 +18,7 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   const enter = async () => {
    await page.goto('http://127.0.0.1:8000');
    await page.locator('.chapter-card').first().click();
-   await page.locator('.node-circle[data-level-id="level_01"]').click();
+   await page.locator('.node-circle[data-level-id="level_01_1"]').click();
    await page.getByRole('button', { name: '进入关卡', exact: true }).click();
    await page.locator('.tutorial').waitFor();
   };
@@ -244,8 +244,8 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   await page.getByRole('button', { name: '返回关卡树' }).click();
   await page.locator('.tree-node-completed [data-level-id="level_01_4"]').waitFor();
   await page.locator('.tree-node-completed [data-level-id="level_01_4_1"]').waitFor();
-  await page.locator('.tree-node-completed [data-level-id="level_02"]').waitFor();
-  await page.locator('.tree-node-completed [data-level-id="level_03"]').waitFor();
+  await page.locator('.tree-node-completed [data-level-id="level_01_2"]').waitFor();
+  await page.locator('.tree-node-completed [data-level-id="level_01_3"]').waitFor();
   assert.equal(await page.locator('.node-circle').count(), 5);
   // On re-entry, finish with just the keyboard and check the unsolved reset state.
   await page.locator('[data-level-id="level_01_4"]').click();

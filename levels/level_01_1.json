@@ -1,5 +1,5 @@
 {
-  "id": "level_01",
+  "id": "level_01_1",
   "title": "认识类型与项",
   "kind": "tutorial",
   "contexts": [
@@ -33,7 +33,6 @@
         "row": 2,
         "column": 2,
         "description": "用于描述许多常见类型本身的类型。Type 实际上是 Type 0 的简写。",
-        "examples": "Type : Type 1　　Type 1 : Type 2",
         "note": "",
         "visualTypeKey": "type"
       },
@@ -197,6 +196,6 @@
         "reviewParagraph": 4
       }
     ],
-    "nextLevelId": "level_02"
+    "nextLevelId": "level_01_2"
   }
 }

@@ -6,7 +6,7 @@ Web 前端使用 HTML、CSS、TypeScript，Python FastAPI 负责 HTTP/JSON 接�
 
 - 章节选择器中，居中卡片放大，滑动结束自动吸附对齐；支持鼠标拖动、触控板、滚轮及触摸滑动，首尾有小幅阻力并回弹。保留关卡前置关系树和 Markdown 介绍侧栏。
 - 关卡支持 `markdown`（纯讲解）、`tutorial`（分页翻卡教学）、`tree`（拖拽方法到目标）、`code`（受控证明代码输入）。
-- 第 1.1 关 `level_01` 介绍类型与项，第 1.2 关 `level_02` 介绍命题与证明，第 1.3 关 `level_03` 介绍已知条件与证明目标，第 1.4 关 `level_01_4` 使用 `exact` 完成一步证明，第 1.4.1 关 `level_01_4_1` 用代码重写这一步。旧版树形证明和代码练习只保留在 [证明引擎测试目录](tests/fixtures/proof/README.md)。
+- 第 1.1 关 `level_01_1` 介绍类型与项，第 1.2 关 `level_01_2` 介绍命题与证明，第 1.3 关 `level_01_3` 介绍已知条件与证明目标，第 1.4 关 `level_01_4` 使用 `exact` 完成一步证明，第 1.4.1 关 `level_01_4_1` 用代码重写这一步。旧版树形证明和代码练习只保留在 [证明引擎测试目录](tests/fixtures/proof/README.md)。
 - 所有关卡提供可切换的图鉴册与方法册，树形关卡默认方法册，侧栏可收起。两级图鉴中，`Type` 灰蓝、`Nat` 浅蓝、`Prop` 浅黄，均通过统一配置管理。
 - 全局完成配置保持只读。完成教学、证明或代码关卡后，本次页面会话内显示「已完成」，刷新后恢复配置中的状态。
 
@@ -18,7 +18,7 @@ Web 前端使用 HTML、CSS、TypeScript，Python FastAPI 负责 HTTP/JSON 接�
 
 第一页展示 `Type 1`、`Type`、`Nat`、`Prop` 的关系，按 `Type → Nat → Prop` 的顺序解锁翻卡；全部翻开后才能进入第二页。第二页增加 `a : Nat`、`p : Prop`，依次翻开后进入随堂练习。三题都作答后即可进入第 1.2 关。关系箭头始终从对象指向其类型。
 
-项卡片继承对应类型的颜色，以虚线边框区分；配色仍来自 `config/colors.json`。文字、卡片、翻开顺序、关系及下一关入口配置在 `levels/level_01.json`。翻卡仅控制本次进入关卡的阅读顺序，不执行证明、不写入全局完成状态；重新进入恢复初始状态。
+项卡片继承对应类型的颜色，以虚线边框区分；配色仍来自 `config/colors.json`。文字、卡片、翻开顺序、关系及下一关入口配置在 `levels/level_01_1.json`。翻卡仅控制本次进入关卡的阅读顺序，不执行证明、不写入全局完成状态；重新进入恢复初始状态。
 
 ## 第 1.2 关　认识命题与证明
 
@@ -75,9 +75,9 @@ python3 -m venv .venv
 | 文件 | 用途 |
 | --- | --- |
 | `config/chapters.json` | 章节顺序、节点、前置关系及 `completedLevelIds` |
-| `levels/level_01.json` | 两页翻卡教学的文字、卡片、顺序和类型关系 |
-| `levels/level_02.json` | 命题 P 和证明 h 的两页翻卡教学 |
-| `levels/level_03.json` | 已知条件与证明目标的两页翻卡教学 |
+| `levels/level_01_1.json` | 两页翻卡教学的文字、卡片、顺序和类型关系 |
+| `levels/level_01_2.json` | 命题 P 和证明 h 的两页翻卡教学 |
+| `levels/level_01_3.json` | 已知条件与证明目标的两页翻卡教学 |
 | `levels/level_01_4.json` | 用 `exact h` 直接证明 `P` |
 | `levels/level_01_4_1.json` | 用代码复现 1.4 的证明 |
 | `levels/introductions/` | 各关卡的侧栏介绍 |

@@ -1,5 +1,5 @@
 {
-  "id": "level_02",
+  "id": "level_01_2",
   "title": "认识命题与证明",
   "kind": "tutorial",
   "contexts": [
@@ -88,6 +88,6 @@
         "buttonLabel": "进入下一关"
       }
     ],
-    "nextLevelId": "level_03"
+    "nextLevelId": "level_01_3"
   }
 }
