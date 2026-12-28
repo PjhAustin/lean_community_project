@@ -26,7 +26,7 @@ export function chapterSelector(catalog: Catalog, open: (chapter: Chapter) => vo
   catalog.chapters.forEach((chapter, index) => {
     const card = element("button", "chapter-card");
     card.type = "button";
-    card.dataset.plate = String(index);
+    card.dataset.plate = chapter.id;
     position.append(element("span"));
     const meta = element("div", "chapter-card-meta");
     meta.append(
@@ -34,7 +34,7 @@ export function chapterSelector(catalog: Catalog, open: (chapter: Chapter) => vo
       element("span", "chapter-count", chapter.nodes.length ? `${chapter.nodes.length} 个关卡` : "筹备中"),
     );
     const cover = element("div", "chapter-cover");
-    cover.append(meta, chapterPlate(index));
+    cover.append(meta, chapterPlate(chapter.id));
     const copy = element("div", "chapter-copy");
     copy.append(
       element("h2", "", chapter.title),
@@ -72,7 +72,7 @@ export function chapterTree(chapter: Chapter, catalog: Catalog, enter: (id: stri
   title.append(titleLeft);
   if (!chapter.nodes.length) {
     const empty = element("div", "empty-chapter");
-    empty.append(chapterPlate(catalog.chapters.indexOf(chapter)), element("h2", "", "本章暂无关卡"));
+    empty.append(chapterPlate(chapter.id), element("h2", "", "本章暂无关卡"));
     main.append(title, empty);
     return main;
   }

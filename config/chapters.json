@@ -4,8 +4,8 @@
   "chapters": [
     {
       "id": "basics",
-      "title": "前置教学",
-      "description": "基础类型与命题",
+      "title": "认识证明",
+      "description": "读懂条件，找到证明目标",
       "nodes": [
         { "id": "level_01_1", "title": "认识类型与项", "label": "1.1", "prerequisites": [] },
         { "id": "level_01_2", "title": "认识命题与证明", "label": "1.2", "prerequisites": ["level_01_1"] },
@@ -16,14 +16,14 @@
     },
     {
       "id": "chapter_02",
-      "title": "第 2 章",
-      "description": "",
+      "title": "使用已有条件",
+      "description": "用 exact 和 apply 推出结论",
       "nodes": []
     },
     {
       "id": "chapter_03",
-      "title": "第 3 章",
-      "description": "认识蕴含与假设",
+      "title": "蕴含与假设",
+      "description": "用 intro 引入假设",
       "nodes": [
         { "id": "level_03_1", "title": "重新认识蕴含", "label": "3.1", "prerequisites": [] },
         { "id": "level_03_1_1", "title": "第 3.1.1 关：用代码证明 P → Q", "label": "3.1.1", "prerequisites": ["level_03_1"], "rightOf": "level_03_1" },
@@ -33,38 +33,38 @@
     },
     {
       "id": "chapter_04",
-      "title": "第 4 章",
-      "description": "",
+      "title": "合取与析取",
+      "description": "“与”要证明两项，“或”只需一项",
       "nodes": []
     },
     {
       "id": "chapter_05",
-      "title": "第 5 章",
-      "description": "",
+      "title": "否定与矛盾",
+      "description": "从相互冲突的条件推出矛盾",
       "nodes": []
     },
     {
       "id": "chapter_06",
-      "title": "第 6 章",
-      "description": "",
+      "title": "当且仅当",
+      "description": "分别证明两个方向的蕴含",
       "nodes": []
     },
     {
       "id": "chapter_07",
-      "title": "第 7 章",
-      "description": "",
+      "title": "全称与存在",
+      "description": "证明普遍性质，或举出一个实例",
       "nodes": []
     },
     {
       "id": "chapter_08",
-      "title": "第 8 章",
-      "description": "",
+      "title": "经典逻辑",
+      "description": "用排中律分情况讨论",
       "nodes": []
     },
     {
       "id": "chapter_09",
-      "title": "第 9 章",
-      "description": "",
+      "title": "综合挑战",
+      "description": "拆开已知条件，再重新组合证明",
       "nodes": []
     }
   ]
