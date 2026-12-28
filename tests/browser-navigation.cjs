@@ -13,7 +13,7 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('http://127.0.0.1:8000');
   await page.locator('.chapter-card').first().waitFor();
-  assert.equal(await page.locator('.chapter-card').count(), 3);
+  assert.equal(await page.locator('.chapter-card').count(), 9);
   await page.screenshot({ path: out + '/chapters.png', fullPage: true });
   await page.locator('.chapter-card').first().click();
   await page.locator('.chapter-tree').waitFor();

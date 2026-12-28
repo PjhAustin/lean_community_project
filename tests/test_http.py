@@ -178,7 +178,7 @@ class HTTPTests(unittest.IsolatedAsyncioTestCase):
     async def test_chapters_and_markdown_introduction(self):
         status, catalog = await exchange("GET", "/api/chapters")
         self.assertEqual(status, 200)
-        self.assertEqual(len(catalog["chapters"]), 3)
+        self.assertEqual(len(catalog["chapters"]), 9)
         self.assertEqual(catalog["chapters"][1]["nodes"], [])
         first = catalog["chapters"][2]["nodes"][0]
         self.assertEqual((first["id"], first["label"], first["prerequisites"]), ("level_03_1", "3.1", []))

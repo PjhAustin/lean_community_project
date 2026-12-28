@@ -26,7 +26,7 @@ export function chapterSelector(catalog: Catalog, open: (chapter: Chapter) => vo
   catalog.chapters.forEach((chapter, index) => {
     const card = element("button", "chapter-card");
     card.type = "button";
-    card.dataset.plate = String(index % 3);
+    card.dataset.plate = String(index);
     position.append(element("span"));
     const meta = element("div", "chapter-card-meta");
     meta.append(

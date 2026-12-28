@@ -30,6 +30,42 @@
         { "id": "level_03_2", "title": "引入假设（intro）", "label": "3.2", "prerequisites": ["level_03_1"] },
         { "id": "level_03_3", "title": "连续引入多个假设", "label": "3.3", "prerequisites": ["level_03_2"] }
       ]
+    },
+    {
+      "id": "chapter_04",
+      "title": "第 4 章",
+      "description": "",
+      "nodes": []
+    },
+    {
+      "id": "chapter_05",
+      "title": "第 5 章",
+      "description": "",
+      "nodes": []
+    },
+    {
+      "id": "chapter_06",
+      "title": "第 6 章",
+      "description": "",
+      "nodes": []
+    },
+    {
+      "id": "chapter_07",
+      "title": "第 7 章",
+      "description": "",
+      "nodes": []
+    },
+    {
+      "id": "chapter_08",
+      "title": "第 8 章",
+      "description": "",
+      "nodes": []
+    },
+    {
+      "id": "chapter_09",
+      "title": "第 9 章",
+      "description": "",
+      "nodes": []
     }
   ]
 }

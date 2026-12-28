@@ -28,6 +28,12 @@
 .chapter-cover { position: relative; background: #dfe8ff; color: #2048c0; --spot: #f1753f; }
 [data-plate="1"] .chapter-cover { background: #fbe7d9; color: #ad421c; --spot: #3052bb; }
 [data-plate="2"] .chapter-cover { background: #d8efe6; color: #116657; --spot: #e57f32; }
+[data-plate="3"] .chapter-cover { background: #ebe2fa; color: #6441a1; --spot: #f47736; }
+[data-plate="4"] .chapter-cover { background: #faedc6; color: #875011; --spot: #2865bf; }
+[data-plate="5"] .chapter-cover { background: #d6eef5; color: #12617c; --spot: #ec5845; }
+[data-plate="6"] .chapter-cover { background: #fae0e7; color: #a02e58; --spot: #138579; }
+[data-plate="7"] .chapter-cover { background: #e4efd2; color: #466522; --spot: #7853c4; }
+[data-plate="8"] .chapter-cover { background: #e2e4fb; color: #413ea4; --spot: #f26a35; }
 .chapter-card-meta {
   display: flex; align-items: center; justify-content: space-between;
   padding: 20px 5.6% 0; font-size: 14px; font-weight: 600;

@@ -39,7 +39,6 @@ export function brandMark() {
 /** Parametric line drawings, scaled in the same coordinate system as their construction lines. */
 export function chapterPlate(index: number) {
   const svg = svgElement("svg", {viewBox:"0 0 560 300", class:"chapter-art", "aria-hidden":"true", fill:"none"});
-  const variant = index % 3;
   const axes = svgElement("g", {stroke:"currentColor","stroke-width":1,opacity:0.48});
   axes.append(svgElement("path", {d:"M54 150H506M280 18V282","stroke-dasharray":"3 5"}),
     svgElement("circle", {cx:280,cy:150,r:124,"stroke-dasharray":"2 5"}));
@@ -49,12 +48,41 @@ export function chapterPlate(index: number) {
   const ink = svgElement("g", {stroke:"currentColor","stroke-width":1.45,transform:"translate(280 150) rotate(-20)"});
   for (let i = 0; i < 52; i++) {
     const t = i / 51;
-    if (variant === 0) {
+    if (index === 0) {
       // A twisted stack of elliptical sections.
       ink.append(svgElement("ellipse", {cx: (t-.5)*190, cy: -24*Math.sin(t*2*Math.PI),
         rx:58,ry:98, transform:`rotate(${(t-.5)*78} ${(t-.5)*190} 0)`}));
-    } else if (variant === 1) {
+    } else if (index === 1) {
       ink.append(svgElement("path", {d:`M-164 ${-68+t*138}C-40 ${-200+t*420} 40 ${198-t*420} 164 ${75-t*148}`}));
+    } else if (index === 3) {
+      // A ring of radial sections, foreshortened along the vertical axis.
+      const angle = 2 * Math.PI * i / 52;
+      const cx = 112*Math.cos(angle), cy = 65*Math.sin(angle);
+      ink.append(svgElement("ellipse", {cx, cy,
+        rx:42, ry:32, transform:`rotate(${360*i/52} ${cx} ${cy})`}));
+    } else if (index === 4) {
+      // A folding wave with two crests.
+      const y = 108*t - 54;
+      ink.append(svgElement("path", {d:`M-162 ${y} C-105 ${y-178} -62 ${128-y} 0 ${-y} S105 ${y+178} 162 ${y}`}));
+    } else if (index === 5) {
+      // Nested, turning frames.
+      const w = 148-117*t, h = 84-66*t;
+      ink.append(svgElement("rect", {x:-w,y:-h,width:2*w,height:2*h,rx:16-11*t,
+        transform:`rotate(${10+115*t})`}));
+    } else if (index === 6) {
+      // Two lobes meet at the origin.
+      const w = 128+78*t, h = 262-164*t;
+      ink.append(svgElement("path", {d:`M0 0 C${w} ${-h} ${w} ${h} 0 0 C${-w} ${-h} ${-w} ${h} 0 0Z`}));
+    } else if (index === 7) {
+      // A fan of planes twisted about a shared spine.
+      const a = Math.PI*t;
+      const x = 145*Math.cos(a), y = 44*Math.sin(a);
+      ink.append(svgElement("path", {d:`M${-x} ${-72-y} L${x} ${-72+y} ${x} ${72+y} ${-x} ${72-y}Z`}));
+    } else if (index === 8) {
+      // Three interlaced petals.
+      const angle = 2*Math.PI*i/52;
+      ink.append(svgElement("ellipse", {cx:44*Math.cos(3*angle), cy:44*Math.sin(3*angle),
+        rx:90, ry:34, transform:`rotate(${-360*i/52})`}));
     } else {
       ink.append(svgElement("ellipse", {cx:0,cy:0,rx:138,ry:40+t*48,transform:`rotate(${t*110-55})`}));
     }

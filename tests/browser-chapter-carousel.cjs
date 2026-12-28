@@ -54,6 +54,11 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   await page.mouse.up();
   await settled(page, 2);
   assert.equal(await page.locator('.chapter-page').count(), 1, 'drag must not open a chapter');
+  const plates = await cards.evaluateAll(items => items.map(card => card.querySelector('.chapter-art').outerHTML));
+  assert.equal(new Set(plates).size, 9);
+  await strip.focus();
+  await page.keyboard.press('End');
+  await settled(page, 8);
   await page.mouse.move(640, y);
   await page.mouse.down();
   await page.mouse.move(340, y, {steps: 10});
@@ -61,7 +66,7 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   assert.ok(endEdge < 0 && Math.abs(endEdge) < 100, 'end rubber band must be small and resisted');
   await page.screenshot({path: out + '/end-resistance.png', fullPage: true});
   await page.mouse.up();
-  await settled(page, 2);
+  await settled(page, 8);
   assert.equal(Number(await strip.getAttribute('data-edge-offset')), 0);
 
   await strip.focus();
@@ -112,7 +117,7 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   await settled(reduced, 0);
   await reduced.locator('.chapter-strip').focus();
   await reduced.keyboard.press('End');
-  await settled(reduced, 2);
+  await settled(reduced, 8);
   console.log('Passed: side-card click only centres, centred click enters, return restores chapter 2, centered enlargement, wheel and drag snap, resisted first/last edges with return, no accidental clicks, keyboard, responsive alignment, real touch swipe, reduced motion. Screenshots: ' + out);
  } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
