@@ -119,7 +119,7 @@ export function methodBook(
   }
 
   const arityMap = new Map<string, number>(
-    methods.filter(m => m.kind === "tactic").map(m => [m.id, 1]),
+    methods.filter(m => m.kind === "tactic").map(m => [m.id, m.initialArguments ?? 1]),
   );
 
   for (const method of methods) {

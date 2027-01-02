@@ -52,7 +52,13 @@ export function proofGuide<S extends SpotlightStep>(steps: S[], targets: (focus:
   document.body.append(overlay);
   document.body.classList.add('has-proof-guide');
   const step = () => steps[index]!;
-  const focusSource = () => ['click_method', 'drop_intro', 'drop_exact'].includes(step().advance) || step().focus === 'exact_h';
+  const guidedTerm = () => {
+    if (!active) return;
+    if (step().advance === 'drop_h') return {id: 'h', slot: 0};
+    if (step().advance === 'drop_hp') return {id: 'hp', slot: 1};
+  };
+  const focusSource = () => ['click_method', 'drop_intro', 'drop_exact'].includes(step().advance)
+    || step().focus === 'exact_h' || step().focus === 'exact_hp';
   const holes = () => targets(step().focus).filter(el => el.isConnected);
   const inside = (target: EventTarget | null) => target instanceof Node && (panel.contains(target) || holes().some(el => el.contains(target)));
   const update = (previous?: DOMRect) => {
@@ -60,7 +66,8 @@ export function proofGuide<S extends SpotlightStep>(steps: S[], targets: (focus:
     if (!active) return;
     const width = overlay.clientWidth, height = overlay.clientHeight;
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-    const rectangles = holes().map(el => {
+    const highlighted = holes();
+    const rectangles = highlighted.map(el => {
       const r = el.getBoundingClientRect();
       const pad = el.classList.contains("proof-context-line") ? 3 : 6;
       const area = {x: Math.max(0,r.left-pad), y: Math.max(0,r.top-pad),
@@ -81,10 +88,13 @@ export function proofGuide<S extends SpotlightStep>(steps: S[], targets: (focus:
       }
       return area;
     }).filter(r => r.right > r.x && r.bottom > r.y);
+    // Keep the goal and both arguments readable while spotlighting one slot.
+    const branch = highlighted.find(el => el.classList.contains("method-slot"))?.closest(".proof-branch");
+    const avoid = branch ? [...rectangles, branch.getBoundingClientRect()] : rectangles;
     const measure = (panelWidth: number) => {
       panel.style.width = `${panelWidth}px`;
       const heightNeeded = panel.offsetHeight;
-      return { width: panelWidth, heightNeeded, ...placeGuide(width, height, panelWidth, heightNeeded, rectangles) };
+      return { width: panelWidth, heightNeeded, ...placeGuide(width, height, panelWidth, heightNeeded, avoid) };
     };
     panel.style.maxHeight = "";
     let layout = measure(Math.min(360, width - 32));
@@ -177,18 +187,19 @@ export function proofGuide<S extends SpotlightStep>(steps: S[], targets: (focus:
   show();
   return {
     get active() {return active;},
-    accepts(methodId: string, arity: number) {
+    accepts(methodId: string, arity: number, initialArity = 1) {
       if (!active) return false;
       switch (step().advance) {
         case 'drop_intro': return methodId === 'intro';
         case 'drop_apply': return methodId === 'apply' && arity === 1;
-        case 'drop_exact': return methodId === 'exact' && arity === 1;
-        case 'drop_h': return methodId === 'h';
+        case 'drop_exact': return methodId === 'exact' && arity === initialArity;
+        case 'drop_h':
+        case 'drop_hp': return methodId === guidedTerm()?.id;
         default: return false;
       }
     },
     get waitingForIntro() {return active && step().advance === 'drop_intro';},
-    get waitingForH() {return active && step().advance === 'drop_h';},
+    get term() {return guidedTerm();},
     setStatus(message: string) {feedback.textContent = message; feedback.hidden = !message; schedule();},
     completeInteraction() {
       if (active && step().advance === 'click_method') {
@@ -196,12 +207,12 @@ export function proofGuide<S extends SpotlightStep>(steps: S[], targets: (focus:
       }
     },
     completeDrop() {
-      if (active && (step().advance === 'drop_apply' || step().advance === 'drop_exact')) {
+      if (active && (step().advance === 'drop_apply' || step().advance === 'drop_exact' || guidedTerm())) {
         if (index < steps.length-1) {index++; show();} else done();
       }
     },
     completeVerification() {
-      if (active && (step().advance === 'drop_h' || step().advance === 'drop_intro')) {
+      if (active && (guidedTerm() || step().advance === 'drop_intro')) {
         if (index < steps.length-1) {index++; show();} else done();
       }
     },

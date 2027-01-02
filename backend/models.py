@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 Identifier = Annotated[str, Field(pattern=r"^[A-Za-z][A-Za-z0-9_]*$", max_length=80)]
@@ -43,6 +43,7 @@ class ProofMethod(Model):
     kind: Literal["tactic", "term"] = "tactic"
     introduces: Identifier | None = None
     maxArguments: Literal[1, 2, 3] = 2
+    initialArguments: Literal[1, 2, 3] = 1
     operation: Literal["apply", "exact", "intro"] | None = None
     expression: Identifier | None = None
     codeExamples: list[str] = Field(default_factory=list)
@@ -62,8 +63,8 @@ class TreeExplanation(Model):
 
 class ProofGuideStep(Model):
     text: str = Field(min_length=1)
-    focus: Literal["none", "propositions", "hypothesis", "implication", "proof", "apply", "exact", "apply_h", "exact_h", "current_goal", "intro", "assumption", "assumptions", "premise"]
-    advance: Literal["next", "drop_apply", "drop_exact", "drop_h", "drop_intro"] = "next"
+    focus: Literal["none", "propositions", "hypothesis", "implication", "proof", "apply", "exact", "apply_h", "exact_h", "exact_hp", "current_goal", "intro", "assumption", "assumptions", "premise"]
+    advance: Literal["next", "drop_apply", "drop_exact", "drop_h", "drop_hp", "drop_intro"] = "next"
 
 
 class TreeExercise(Model):
@@ -106,6 +107,7 @@ class TutorialCard(GameModule):
     # Server-owned display/check metadata; never accepted as a user command.
     checkTarget: Annotated[str, Field(min_length=1, max_length=1000)]
     front: str
+    flipLabel: str | None = None
     row: Annotated[int, Field(ge=1, le=8)]
     column: Annotated[int, Field(ge=1, le=5)]
     examples: str = ""
@@ -138,16 +140,24 @@ class TutorialPage(Model):
     paragraphs: list[str]
     visibleIds: list[Identifier]
     flipIds: list[Identifier]
+    afterFlipText: str | None = None
     buttonLabel: str
     leadIn: TutorialLeadIn | None = None
     cardPositions: dict[Identifier, TutorialPlacement] = Field(default_factory=dict)
     conversion: ProofConversion | None = None
 
+    @field_validator("afterFlipText", mode="before")
+    @classmethod
+    def join_after_flip_paragraphs(cls, value: object) -> object:
+        if isinstance(value, list) and all(isinstance(line, str) for line in value):
+            return "\n\n".join(value)
+        return value
+
 
 class TutorialEdge(Model):
     fromId: Identifier
     toId: Identifier
-    relation: Literal["type", "implication"] = "type"
+    relation: Literal["type", "implication", "application"] = "type"
     labelCardId: Identifier | None = None
 
 

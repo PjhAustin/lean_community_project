@@ -18,6 +18,7 @@ export interface ProofMethod {
   id: string; label: string; kind: "tactic" | "term";
   introduces?: string | null;
   maxArguments?: 1 | 2 | 3;
+  initialArguments?: 1 | 2 | 3;
   operation: "apply" | "exact" | "intro" | null; expression: string | null;
   codeExamples: string[];
 }
@@ -30,8 +31,8 @@ export interface TreeExplanation {
 
 export interface ProofGuideStep {
   text: string;
-  focus: "none" | "propositions" | "hypothesis" | "implication" | "proof" | "apply" | "exact" | "apply_h" | "exact_h" | "current_goal" | "intro" | "assumption" | "assumptions" | "premise";
-  advance: "next" | "drop_apply" | "drop_exact" | "drop_h" | "drop_intro";
+  focus: "none" | "propositions" | "hypothesis" | "implication" | "proof" | "apply" | "exact" | "apply_h" | "exact_h" | "exact_hp" | "current_goal" | "intro" | "assumption" | "assumptions" | "premise";
+  advance: "next" | "drop_apply" | "drop_exact" | "drop_h" | "drop_hp" | "drop_intro";
 }
 
 export interface TreeExercise {
@@ -94,9 +95,10 @@ export interface Tutorial {
   columns?: 2 | 4 | 6;
   diagramLabel?: string;
   universeLabel: string | null;
-  cards: (GameModule & {front: string; row: number; column: number; examples: string; note: string})[];
-  edges: {fromId: string; toId: string; relation?: "type" | "implication"; labelCardId?: string | null}[];
+  cards: (GameModule & {front: string; flipLabel?: string | null; row: number; column: number; examples: string; note: string})[];
+  edges: {fromId: string; toId: string; relation?: "type" | "implication" | "application"; labelCardId?: string | null}[];
   pages: {title: string; columns?: 2 | 4 | 6 | null; paragraphs: string[]; visibleIds: string[]; flipIds: string[]; buttonLabel: string;
+    afterFlipText?: string | null;
     leadIn?: {row: number; column?: number; columnSpan?: number | null; paragraphs: string[]} | null;
     cardPositions?: Record<string, {row: number; column: number; offsetTop?: number}>;
     conversion?: {afterId: string; label: string; inputLabel: string; outputLabel: string} | null;

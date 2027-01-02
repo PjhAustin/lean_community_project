@@ -9,6 +9,8 @@ export interface DragPayload {
 
 export interface DropCandidate {
   element: HTMLElement;
+  // A spotlight can cover more than the link that displays the snap preview.
+  hitArea?: HTMLElement;
   kind: "tactic" | "term";
   targetId: string;
   slotIndex?: number;
@@ -189,7 +191,7 @@ export class PointerDragManager {
     let best: DropCandidate | null = null;
     let bestDistance = Infinity;
     for (const candidate of this.active.candidates) {
-      const rect = candidate.element.getBoundingClientRect();
+      const rect = (candidate.hitArea ?? candidate.element).getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) continue;
       const clip = candidate.element.closest(".proof-canvas")?.getBoundingClientRect();
       if (clip && (clientX < clip.left || clientX > clip.right || clientY < clip.top || clientY > clip.bottom

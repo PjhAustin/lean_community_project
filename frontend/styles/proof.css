@@ -26,6 +26,8 @@
 .proof-goal.is-new-goal { animation: goal-arrive .32s var(--ease); }
 @keyframes goal-arrive { from { opacity: var(--goal-start-opacity, .4); transform: translateX(-8px); } }
 .has-proof-guide .proof-goal { --goal-start-opacity: 1; }
+/* The guide fixes the slot count. Allow dragging from the count as well. */
+.has-proof-guide .method-item[data-method-id="exact"] .arity-stepper { pointer-events: none; }
 .proof-branch.is-linked-hover > .proof-goal,.proof-method.is-node-selected,.method-slot.is-node-selected { outline: 2px solid var(--accent); outline-offset: 3px; }
 .proof-link { position: relative; flex: none; width: 46px; height: 46px; display: grid; place-items: center; }
 .proof-link::before { content: ""; position: absolute; width: 100%; top: 50%; border-top: 2px solid var(--border-strong); }

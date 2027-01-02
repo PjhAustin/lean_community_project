@@ -17,8 +17,11 @@
     {
       "id": "chapter_02",
       "title": "使用已有条件",
-      "description": "用 exact 和 apply 推出结论",
-      "nodes": []
+      "description": "用蕴含和 exact 推出结论",
+      "nodes": [
+        { "id": "level_02_1", "title": "认识蕴含", "label": "2.1", "prerequisites": [] },
+        { "id": "level_02_2", "title": "使用蕴含进行证明", "label": "2.2", "prerequisites": ["level_02_1"] }
+      ]
     },
     {
       "id": "chapter_03",

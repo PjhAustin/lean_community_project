@@ -84,6 +84,8 @@
 .tutorial-prose { max-width: 76ch; margin: 16px 0 22px; }
 .tutorial-prose code { display: inline-block; max-width: 100%; line-height: 1.35; }
 .tutorial-diagram-viewport { position: relative; overflow: auto; width: 100%; margin-block: auto; padding: 8px; }
+.tutorial-diagram-viewport:has(+ .tutorial-conclusion) { margin-bottom: 0; }
+.tutorial-conclusion { margin: 16px auto auto; text-align: center; }
 .tutorial-diagram {
   position: relative; display: grid; column-gap: 24px; row-gap: 44px;
   min-width: 556px; max-width: 744px; margin: auto; padding: 5px;
@@ -128,6 +130,8 @@
 .tutorial-card[data-category=operation] .tutorial-face { min-height: 205px; }
 .tutorial-card-static { text-align: center; font: 600 19px/1.35 var(--font-mono); padding: 13px; }
 .tutorial-diagram[data-columns="6"] .tutorial-card-static { align-self: end; }
+.tutorial-diagram:has(path[data-relation="application"]) { column-gap: 44px; }
+.tutorial-diagram:has(path[data-relation="application"]) .tutorial-card-static { align-self: center; }
 .tutorial-card[data-over-edge=true] { margin-bottom: 78px; }
 .tutorial-diagram-lead-in { position: relative; z-index: 1; background: var(--bg); }
 .tutorial-conversion { display: grid; grid-template-columns: 1fr auto 2fr auto 1fr; align-items: center; gap: 14px; width: min(100%, 580px); margin: 28px auto 0; }

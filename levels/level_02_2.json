@@ -1,0 +1,102 @@
+{
+  "id": "level_02_2",
+  "title": "使用蕴含进行证明",
+  "kind": "tree",
+  "contexts": [
+    {
+      "id": "given",
+      "bindings": [
+        {
+          "name": "P",
+          "type": "Prop"
+        },
+        {
+          "name": "Q",
+          "type": "Prop"
+        },
+        {
+          "name": "h",
+          "type": "P → Q"
+        },
+        {
+          "name": "hp",
+          "type": "P"
+        }
+      ]
+    }
+  ],
+  "tree": {
+    "engine": "lean",
+    "contextId": "given",
+    "goalVisualTypeKey": "prop",
+    "prompt": "已知 h : P → Q 和 hp : P，证明 Q。",
+    "rootGoal": {
+      "id": "root",
+      "expression": "Q"
+    },
+    "methods": [
+      {
+        "id": "exact",
+        "label": "exact",
+        "kind": "tactic",
+        "operation": "exact",
+        "initialArguments": 2,
+        "maxArguments": 2,
+        "codeExamples": [
+          "exact h hp"
+        ]
+      },
+      {
+        "id": "h",
+        "label": "h",
+        "kind": "term",
+        "expression": "h",
+        "codeExamples": [
+          "h : P → Q"
+        ]
+      },
+      {
+        "id": "hp",
+        "label": "hp",
+        "kind": "term",
+        "expression": "hp",
+        "codeExamples": [
+          "hp : P"
+        ]
+      }
+    ],
+    "guide": [
+      {
+        "text": "还记得上一关的 `h : P → Q` 吗？\n\n单凭 `h`，我们还不能确定 `Q` 成立。那么，如果我们知道 `P` 成立呢？",
+        "focus": "implication",
+        "advance": "next"
+      },
+      {
+        "text": "这一次，我们多了一个已知条件 `hp : P`。\n\n也就是说，我们已经有了 `P` 的证明！",
+        "focus": "proof",
+        "advance": "next"
+      },
+      {
+        "text": "将 `P` 的证明 `hp` 交给 `h`，我们就得到了 `Q` 的证明。\n\n在 Lean 中，我们把这个证明写成 `h hp`。",
+        "focus": "assumptions",
+        "advance": "next"
+      },
+      {
+        "text": "还记得第一章的 `exact` 吗？这一次，我们要用它来给出 `Q` 的证明。\n\n把有两个空位的 `exact` 拖到 `Q` 右侧的短线上。",
+        "focus": "exact",
+        "advance": "drop_exact"
+      },
+      {
+        "text": "我们先用到的是 `h : P → Q`。\n\n将 `h` 拖入第一个空位。",
+        "focus": "exact_h",
+        "advance": "drop_h"
+      },
+      {
+        "text": "现在，`h` 还需要一个 `P` 的证明。\n\n将 `hp` 拖入第二个空位，看看会发生什么！",
+        "focus": "exact_hp",
+        "advance": "drop_hp"
+      }
+    ],
+    "completionNote": "我们刚才完成的这一步写成代码就是 `exact h hp`。其中，`h hp` 是一个整体，它是 `Q` 的证明。"
+  }
+}

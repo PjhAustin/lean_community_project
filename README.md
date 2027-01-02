@@ -38,6 +38,11 @@ Web 前端使用 HTML、CSS、TypeScript，Python FastAPI 负责 HTTP/JSON 接�
 
 从 1.4 的完成页或关卡树进入。引导第一步点击「下一步」，第二步点击方法册中的 `exact` 展开示例，自动进入第三步。点击「开始编写」结束引导。编辑区初始为空，玩家自行输入 `exact h`，点击「提交检查」或使用 Ctrl / ⌘ + Enter 验证。
 
+## 第二章　使用已有条件
+
+- 第 2.1 关 `level_02_1` 用倍数关系介绍 `P → Q`，再区分蕴含命题和它的证明 `h`。
+- 第 2.2 关 `level_02_2` 直接进入证明树。前三步引导讲解 `h hp` 如何证明 `Q`，后三步引导玩家依次拖入 `exact`、`h` 和 `hp`。Lean 验证通过后结束引导。方法的 `initialArguments` 指定默认空位数，省略时为 1。
+
 ## 固定环境
 
 - Python 3.13.17，FastAPI 0.121.3、Uvicorn 0.38.0、Pydantic 2.12.4。
@@ -137,6 +142,7 @@ npm --prefix frontend test
 ```sh
 node tests/browser-smoke.cjs /path/to/existing/playwright/project
 node tests/browser-tutorial.cjs /path/to/existing/playwright/project
+node tests/browser-implication.cjs /path/to/existing/playwright/project
 node tests/browser-navigation.cjs /path/to/existing/playwright/project
 node tests/browser-chapter-carousel.cjs /path/to/existing/playwright/project
 ```

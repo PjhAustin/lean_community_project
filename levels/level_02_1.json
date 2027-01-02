@@ -1,0 +1,205 @@
+{
+  "id": "level_02_1",
+  "title": "认识蕴含",
+  "kind": "tutorial",
+  "contexts": [
+    {
+      "id": "given",
+      "bindings": [
+        {
+          "name": "P",
+          "type": "Prop"
+        },
+        {
+          "name": "Q",
+          "type": "Prop"
+        },
+        {
+          "name": "h",
+          "type": "P → Q"
+        }
+      ]
+    }
+  ],
+  "tutorial": {
+    "title": "认识蕴含 · Understanding Implication",
+    "columns": 6,
+    "diagramLabel": "命题、蕴含与证明的类型关系",
+    "cards": [
+      {
+        "id": "prop",
+        "name": "Prop",
+        "expression": "Prop",
+        "type": "Type",
+        "category": "type",
+        "contextId": "given",
+        "checkTarget": "Prop",
+        "checkable": false,
+        "front": "Prop",
+        "row": 1,
+        "column": 3,
+        "description": "",
+        "visualTypeKey": "prop"
+      },
+      {
+        "id": "p",
+        "name": "P",
+        "expression": "P : Prop",
+        "type": "Prop",
+        "category": "proposition",
+        "contextId": "given",
+        "checkTarget": "P",
+        "checkable": false,
+        "front": "P",
+        "row": 2,
+        "column": 1,
+        "description": "x 是 4 的倍数。",
+        "colorSourceId": "prop",
+        "flipLabel": "P 卡片"
+      },
+      {
+        "id": "q",
+        "name": "Q",
+        "expression": "Q : Prop",
+        "type": "Prop",
+        "category": "proposition",
+        "contextId": "given",
+        "checkTarget": "Q",
+        "checkable": false,
+        "front": "Q",
+        "row": 2,
+        "column": 5,
+        "description": "x 是 2 的倍数。",
+        "colorSourceId": "prop",
+        "flipLabel": "Q 卡片"
+      },
+      {
+        "id": "implication",
+        "name": "P → Q",
+        "expression": "(P → Q) : Prop",
+        "type": "Prop",
+        "category": "proposition",
+        "contextId": "given",
+        "checkTarget": "P → Q",
+        "checkable": false,
+        "front": "P → Q",
+        "row": 2,
+        "column": 3,
+        "description": 
+          "P → Q 同样属于Prop类型。如果P成立，Q也成立",
+        "colorSourceId": "prop",
+        "flipLabel": "P → Q 卡片"
+      },
+      {
+        "id": "h",
+        "name": "h",
+        "expression": "h : P → Q",
+        "type": "P → Q",
+        "category": "proof",
+        "contextId": "given",
+        "checkTarget": "h",
+        "checkable": false,
+        "front": "h",
+        "row": 3,
+        "column": 1,
+        "description": "h 证明了「如果 P 成立，那么 Q 成立」。",
+        "note": "再给出一个 P 的证明，我们就能得到 Q 的证明。",
+        "flipLabel": "h 卡片"
+      }
+    ],
+    "edges": [
+      {
+        "fromId": "p",
+        "toId": "prop"
+      },
+      {
+        "fromId": "implication",
+        "toId": "prop"
+      },
+      {
+        "fromId": "q",
+        "toId": "prop"
+      },
+      {
+        "fromId": "h",
+        "toId": "implication"
+      }
+    ],
+    "pages": [
+      {
+        "title": "命题之间的关系",
+        "paragraphs": [
+          "在第一章里，我们认识了命题。",
+          "在这一章的开始，我们要先引入两个命题：`P` 和 `Q`",
+          "同时，我们引用x作为一个自然数。"
+        ],
+        "visibleIds": [
+          "p",
+          "q"
+        ],
+        "flipIds": [
+          "p",
+          "q"
+        ],
+        "buttonLabel": "下一页",
+        "columns": 4,
+        "cardPositions": {
+          "p": {
+            "row": 1,
+            "column": 1
+          },
+          "q": {
+            "row": 1,
+            "column": 3
+          }
+        },
+        "afterFlipText": "很显然，如果 `P` 对一个 `x` 成立，那么 `Q` 也肯定对 `x` 成立。"
+      },
+      {
+        "title": "认识箭头 · Arrow",
+        "paragraphs": [
+          "在 Lean 中，我们用箭头 `→` 表示这种关系：**蕴含**"
+        ],
+        "visibleIds": [
+          "prop",
+          "implication"
+        ],
+        "flipIds": [
+          "implication"
+        ],
+        "buttonLabel": "下一页"
+      },
+      {
+        "title": "蕴含的证明",
+        "paragraphs": [
+          "既然 `P → Q` 也是一个命题，它也可以有自己的证明"
+        ],
+        "afterFlipText": [
+          "然而，只看 `h`，我们能确定 `Q` 成立吗？",
+          "假设`x=7`，此时因为4不整除7，`P`不成立，所以我们没办法用`P → Q`来证明`Q`"
+        ],
+        "visibleIds": [
+          "prop",
+          "implication",
+          "h"
+        ],
+        "flipIds": [
+          "h"
+        ],
+        "buttonLabel": "进入下一关",
+        "columns": 2,
+        "cardPositions": {
+          "prop": {
+            "row": 1,
+            "column": 1
+          },
+          "implication": {
+            "row": 2,
+            "column": 1
+          }
+        }
+      }
+    ],
+    "nextLevelId": "level_02_2"
+  }
+}

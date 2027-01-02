@@ -89,10 +89,17 @@ def load_levels(directory: Path) -> dict[str, Level]:
                         m.id == operation and m.operation == operation for m in methods
                     ):
                         raise ValueError(f"Proof guide requires the {operation} method")
-                if any(step.advance == "drop_h" for step in exercise.guide) and not any(m.id == "h" and m.kind == "term" for m in methods):
-                    raise ValueError("Proof guide requires the h term")
                 tactics = {m.id for m in methods if m.kind == "tactic"}
                 terms = {m.id for m in methods if m.kind == "term"}
+                advances = [step.advance for step in exercise.guide]
+                for term in ("h", "hp"):
+                    if f"drop_{term}" in advances and term not in terms:
+                        raise ValueError(f"Proof guide requires the {term} term")
+                if "drop_hp" in advances:
+                    exact = next((m for m in methods if m.operation == "exact"), None)
+                    if (not exact or exact.initialArguments != 2
+                            or advances[-3:] != ["drop_exact", "drop_h", "drop_hp"]):
+                        raise ValueError("Guided exact h hp needs two slots and both drops in order")
                 for rule in exercise.explanations:
                     if rule.methodId not in tactics or not terms.issuperset(rule.arguments):
                         raise ValueError(f"Unknown method or term in {level.id} explanation")
@@ -103,6 +110,8 @@ def load_levels(directory: Path) -> dict[str, Level]:
                 if sum(step.advance == "drop_intro" for step in exercise.guide) > len(introduced):
                     raise ValueError("Proof guide requires intro")
                 for method in methods:
+                    if method.initialArguments > method.maxArguments:
+                        raise ValueError("Initial argument count exceeds maximum")
                     if method.operation == "intro":
                         if method.introduces not in terms or method.introduces in names:
                             raise ValueError("intro requires a fresh registered term")

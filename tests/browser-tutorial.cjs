@@ -261,7 +261,7 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   await page.locator('.proof-link.proof-stub[data-line-for="root"]').waitFor();
   assert.equal(await page.locator('.proof-method').count(), 0);
   assert.equal(await guide.count(), 0);
-  assert.equal(await page.locator('[data-level-id="level_02_1"]').count(), 0);
+  assert.equal(await page.locator('.method-item[data-method-id="exact"] .arity-stepper').count(), 0);
   // Keyboard access and re-entry reset; no global completion is written.
   await page.setViewportSize({width: 1440, height: 1000});
   await enter();

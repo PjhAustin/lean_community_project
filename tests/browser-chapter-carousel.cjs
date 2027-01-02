@@ -88,8 +88,11 @@ const { chromium } = createRequire(path.join(path.resolve(process.argv[2]), 'too
   await cards.nth(1).click();
   await page.locator('.chapter-tree').waitFor();
   assert.match(await page.locator('h1').innerText(), /使用已有条件/);
-  assert.equal(await page.locator('.empty-chapter').isVisible(), true);
-  assert.equal(await page.locator('.node-circle, .map-canvas-controls').count(), 0);
+  assert.equal(await page.locator('.node-circle').count(), 2);
+  for (const id of ['level_02_1', 'level_02_2']) {
+    assert.equal(await page.locator(`.node-circle[data-level-id="${id}"]`).isVisible(), true);
+  }
+  assert.equal(await page.locator('.map-canvas-controls').isVisible(), true);
   await page.getByRole('button',{name:'返回章节',exact:true}).click();
   await settled(page,1);
   assert.equal(await cards.nth(1).getAttribute('data-centered'),'true');

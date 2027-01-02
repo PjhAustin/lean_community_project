@@ -69,6 +69,12 @@ export function tutorialView(tutorial: Tutorial, colors: Colors, onComplete?: ()
       leadIn.style.gridArea = `${page.leadIn.row} / ${column} / ${page.leadIn.row + 1} / span ${span}`;
       diagram.append(leadIn);
     }
+    const conclusion = page.afterFlipText ? markdownView(page.afterFlipText) : null;
+    if (conclusion) {
+      conclusion.classList.add("tutorial-conclusion");
+      conclusion.style.visibility = "hidden";
+      conclusion.setAttribute("role", "status");
+    }
     const conversion = page.conversion ? element("section", "tutorial-conversion") : null;
     if (conversion && page.conversion) {
       conversion.setAttribute("aria-label", `${page.conversion.label} 的证明转换`);
@@ -84,6 +90,10 @@ export function tutorialView(tutorial: Tutorial, colors: Colors, onComplete?: ()
     const next = element("button", "check-button tutorial-next", page.buttonLabel);
     next.append(icon("forward"));
     next.type = "button";
+    const frontLabel = (id: string) => {
+      const card = tutorial.cards.find(card => card.id === id)!;
+      return card.flipLabel ?? card.expression;
+    };
     const sync = () => {
       const pendingId = page.flipIds.find(id => !opened.has(id));
       for (const [id, item] of interactive) {
@@ -94,16 +104,21 @@ export function tutorialView(tutorial: Tutorial, colors: Colors, onComplete?: ()
         item.button.dataset.revealed = String(revealed);
         item.button.dataset.locked = String(locked);
         item.button.setAttribute("aria-pressed", String(revealed));
-        item.button.setAttribute("aria-label", revealed ? `${card.expression}，已翻开` : `翻开 ${card.expression} 卡片`);
+        item.button.setAttribute("aria-label", revealed ? `${card.expression}，已翻开` : `翻开 ${card.flipLabel ?? `${card.expression} 卡片`}`);
         item.front.setAttribute("aria-hidden", String(revealed));
         item.back.setAttribute("aria-hidden", String(!revealed));
         item.hint.replaceChildren(icon(locked ? "lock" : "reset"), locked ? "锁定" : "点击翻开");
-        item.button.title = locked ? `请先翻开 ${tutorial.cards.find(card => card.id === pendingId)!.expression}` : "";
+        item.button.title = locked && pendingId ? `请先翻开 ${frontLabel(pendingId)}` : "";
       }
       next.disabled = pendingId !== undefined || (pageIndex === tutorial.pages.length - 1 && !onComplete);
+      if (conclusion && pendingId === undefined) {
+        // Wait for the actual flips, including a rapid pair of clicks or reduced motion.
+        const flips = viewport.getAnimations({subtree: true}).map(animation => animation.finished);
+        void Promise.allSettled(flips).then(() => { conclusion.style.visibility = "visible"; });
+      }
       if (conversion && page.conversion) conversion.hidden = !opened.has(page.conversion.afterId);
       status.hidden = page.flipIds.length === 0;
-      status.textContent = pendingId ? `请翻开 ${tutorial.cards.find(card => card.id === pendingId)!.expression}` : "全部卡片已翻开";
+      status.textContent = pendingId ? `请翻开 ${frontLabel(pendingId)}` : "全部卡片已翻开";
     };
     for (const id of page.visibleIds) {
       const card = tutorial.cards.find(card => card.id === id)!;
@@ -161,6 +176,11 @@ export function tutorialView(tutorial: Tutorial, colors: Colors, onComplete?: ()
     marker.append(arrow);
     defs.append(marker);
     svg.append(defs);
+    const edgeLabel = (id: string) => {
+      if (id === "universe") return tutorial.universeLabel;
+      if (interactive.has(id) && !opened.has(id)) return frontLabel(id);
+      return tutorial.cards.find(card => card.id === id)!.expression;
+    };
     const paths = tutorial.edges.filter(edge => nodes.has(edge.fromId) && nodes.has(edge.toId) && (!edge.labelCardId || nodes.has(edge.labelCardId))).map(edge => {
       const path = document.createElementNS(ns, "path");
       path.dataset.from = edge.fromId;
@@ -168,7 +188,8 @@ export function tutorialView(tutorial: Tutorial, colors: Colors, onComplete?: ()
       path.dataset.relation = edge.relation ?? "type";
       path.setAttribute("marker-end", `url(#${markerId})`);
       const title = document.createElementNS(ns, "title");
-      title.textContent = `${edge.relation === "implication" ? "蕴含：" : "类型归属："}${tutorial.cards.find(card => card.id === edge.fromId)!.expression} → ${edge.toId === "universe" ? tutorial.universeLabel : tutorial.cards.find(card => card.id === edge.toId)!.expression}`;
+      const relation = {type: "类型归属", implication: "蕴含", application: "证明应用"}[edge.relation ?? "type"];
+      title.textContent = `${relation}：${edgeLabel(edge.fromId)} → ${edgeLabel(edge.toId)}`;
       path.append(title);
       svg.append(path);
       return {edge, path};
@@ -196,7 +217,7 @@ export function tutorialView(tutorial: Tutorial, colors: Colors, onComplete?: ()
         // An upward arrow must stop BELOW the target, outside its border/shadow.
         const y2 = to.bottom - bounds.top + ARROW_TIP_GAP;
         const middle = (y1 + y2) / 2;
-        if (edge.relation === "implication") {
+        if (edge.relation === "implication" || edge.relation === "application") {
           const startX = from.right - bounds.left + 3;
           const endX = to.left - bounds.left - ARROW_TIP_GAP;
           const centerY = from.top + from.height / 2 - bounds.top;
@@ -241,7 +262,8 @@ export function tutorialView(tutorial: Tutorial, colors: Colors, onComplete?: ()
       } else { observer?.disconnect(); onComplete?.(); }
     });
     const sectionTitle = tutorial.title ? element("p", "tutorial-section-title", tutorial.title) : null;
-    root.replaceChildren(...(sectionTitle ? [sectionTitle] : []), heading, prose, viewport, ...(conversion ? [conversion] : []), footer);
+    root.replaceChildren(...(sectionTitle ? [sectionTitle] : []), heading, prose, viewport,
+      ...(conclusion ? [conclusion] : []), ...(conversion ? [conversion] : []), footer);
     sync();
     if (reviewId && initialCard) {
       const bar = element("div", "tutorial-review-bar");

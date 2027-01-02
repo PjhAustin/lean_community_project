@@ -105,9 +105,43 @@ class HTTPTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(tutorial["questions"], [])
         self.assertEqual(tutorial["nextLevelId"], "level_01_3")
         self.assertEqual(tutorial["pages"][-1]["buttonLabel"], "进入下一关")
-        for suffix in ("", "/introduction"):
-            status, _ = await exchange("GET", "/api/levels/level_02_1" + suffix)
-            self.assertEqual(status, 404)
+
+    async def test_implication_then_exact_application(self):
+        for key in ("level_02_1", "level_02_2"):
+            status, _ = await exchange("GET", f"/api/levels/{key}/introduction")
+            self.assertEqual(status, 200)
+        status, lesson = await exchange("GET", "/api/levels/level_02_1")
+        self.assertEqual(status, 200)
+        self.assertEqual(lesson["kind"], "tutorial")
+        self.assertEqual(len(lesson["tutorial"]["pages"]), 3)
+        self.assertEqual(lesson["tutorial"]["nextLevelId"], "level_02_2")
+        path = "/api/levels/level_02_2"
+        status, exercise = await exchange("GET", path)
+        self.assertEqual(status, 200)
+        self.assertEqual(exercise["kind"], "tree")
+        self.assertIsNone(exercise["introduction"])
+        self.assertEqual([s["advance"] for s in exercise["tree"]["guide"]],
+                         ["next", "next", "next", "drop_exact", "drop_h", "drop_hp"])
+        methods = exercise["tree"]["methods"]
+        self.assertEqual([m["id"] for m in methods], ["exact", "h", "hp"])
+        self.assertEqual(methods[0]["initialArguments"], 2)
+        status, state = await exchange("GET", path + "/tree/state")
+        self.assertEqual(status, 200)
+        goal = state["nodes"][0]
+        self.assertEqual(goal["expression"], "Q")
+        self.assertIn("h : P → Q", goal["context"])
+        self.assertIn("hp : P", goal["context"])
+        step = {"targetId": goal["id"], "methodId": "exact", "arguments": ["h", "hp"], "steps": []}
+        status, wrong = await exchange("POST", path + "/tree/apply", {**step, "arguments": ["hp", "h"]})
+        self.assertEqual(status, 200)
+        self.assertFalse(wrong["complete"])
+        self.assertFalse(wrong["ok"])
+        status, result = await exchange("POST", path + "/tree/apply", step)
+        self.assertEqual(status, 200)
+        self.assertTrue(result["complete"])
+        self.assertEqual(len(result["steps"]), 1)
+        self.assertIn("exact h hp", result["source"])
+        self.assertNotIn("sorry", result["source"])
 
     async def test_hypotheses_and_goals_tutorial(self):
         status, level = await exchange("GET", "/api/levels/level_01_3")
@@ -179,7 +213,9 @@ class HTTPTests(unittest.IsolatedAsyncioTestCase):
         status, catalog = await exchange("GET", "/api/chapters")
         self.assertEqual(status, 200)
         self.assertEqual(len(catalog["chapters"]), 9)
-        self.assertEqual(catalog["chapters"][1]["nodes"], [])
+        second = catalog["chapters"][1]["nodes"]
+        self.assertEqual([(n["id"], n["label"], n["prerequisites"]) for n in second],
+                         [("level_02_1", "2.1", []), ("level_02_2", "2.2", ["level_02_1"])])
         first = catalog["chapters"][2]["nodes"][0]
         self.assertEqual((first["id"], first["label"], first["prerequisites"]), ("level_03_1", "3.1", []))
         practice = catalog["chapters"][2]["nodes"][1]

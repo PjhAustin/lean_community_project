@@ -16,7 +16,7 @@ import {
 import { outerPremise, proofGuide } from "./proof-guide.js";
 import { setupProofCanvas } from "./proof-canvas.js";
 import { buildReadOnlyTree } from "./read-only-tree.js";
-import { explainProofState } from "./proof-feedback.js";
+import { explainProofState, formatStep } from "./proof-feedback.js";
 import { forgetProof, rememberProof } from "../proof-memory.js";
 
 export interface LiveTreeOptions {
@@ -203,8 +203,10 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
   );
 
   const pendingGoal = () => current().nodes.find(node => node.open);
-  const acceptsGuidedDrop = (payload: DragPayload) =>
-    guide?.accepts(methods.get(payload.methodId)?.operation ?? payload.methodId, payload.arity);
+  const acceptsGuidedDrop = (payload: DragPayload) => {
+    const method = methods.get(payload.methodId);
+    return guide?.accepts(method?.operation ?? payload.methodId, payload.arity, method?.initialArguments);
+  };
 
   const selectPayload = (payload: DragPayload) => {
     if (!busy && methods.get(payload.methodId)?.introduces &&
@@ -236,6 +238,9 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
           if (methods.get(payload.methodId)?.introduces && el.dataset.lineFor !== pendingGoal()?.id) return;
           candidates.push({
             element: el,
+            // The exact guide highlights the open goal and its short line together.
+            hitArea: guide?.active && payload.methodId === "exact" && el.classList.contains("proof-stub")
+              ? el.parentElement! : el,
             kind: "tactic",
             targetId: el.dataset.lineFor!,
             label: el.getAttribute("aria-label") ?? "目标接口",
@@ -245,6 +250,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
         board.querySelectorAll<HTMLElement>(".method-slot[data-slot-index]").forEach(el => {
           const methodEl = el.closest<HTMLElement>(".proof-method[data-method-for]");
           if (!methodEl || isLocked(methodEl.dataset.methodFor!)) return;
+          if (guide?.term && Number(el.dataset.slotIndex) !== guide.term.slot) return;
           candidates.push({
             element: el,
             kind: "term",
@@ -269,6 +275,11 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
       }
     },
     onInvalidDrop: payload => {
+      if (guide?.active && payload.methodId === "exact" && acceptsGuidedDrop(payload)) {
+        methodBookHost.querySelector<HTMLElement>('[data-method-id="exact"]')?.focus({preventScroll: true});
+        guide.setStatus("请在高亮的目标或短线上松手，也可以按回车键放入 exact。");
+        return;
+      }
       feedbackMessage.textContent = payload.kind === "tactic"
         ? `方法 ${payload.label} 需要拖到目标右侧的线路上（已回弹，未修改证明）。`
         : `证明项 ${payload.label} 需要拖入已安装方法的空位中（已回弹，未修改证明）。`;
@@ -421,6 +432,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
     sourceSlot?: { targetId: string; slotIndex: number },
   ) => {
     if (isLocked(targetId) || (sourceSlot && isLocked(sourceSlot.targetId))) return;
+    if (guide?.active && (guide.term?.id !== termId || guide.term.slot !== slotIndex || busy)) return;
     const term = methods.get(termId);
     if (!term || term.kind !== "term") return;
     const state = current();
@@ -433,6 +445,8 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
       if (sourceSlot && sourceSlot.targetId === targetId) updatedSlots[sourceSlot.slotIndex] = null;
       updatedSlots[slotIndex] = termId;
       commitDraftEdit(targetId, { methodId: existing.methodId, slots: updatedSlots }, sourceSlot);
+      // The final slot advances only after Lean accepts the complete step.
+      if (updatedSlots.includes(null)) guide?.completeDrop();
     });
   };
 
@@ -480,7 +494,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
     serviceError = null;
     retryBtn.hidden = true;
     feedbackMessage.textContent = "Lean 正在验证…";
-    if (guide?.waitingForH) guide.setStatus(`Lean 正在检查 ${step.methodId} h…`);
+    if (guide?.term) guide.setStatus(`Lean 正在检查 ${formatStep(step, methods)}…`);
     if (guide?.waitingForIntro) guide.setStatus("Lean 正在检查新假设…");
     render();
 
@@ -501,9 +515,9 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
           feedbackMessage.textContent = "Lean 已应用方法，请继续处理右侧目标。";
         }
         const advanceGuide =
-          (guide?.waitingForH && step.targetId === exercise.rootGoal.id
+          (guide?.term && step.targetId === exercise.rootGoal.id
             && (step.methodId === "apply" || (step.methodId === "exact" && state.complete))
-            && step.arguments.length === 1 && step.arguments[0] === "h") ||
+            && step.arguments[guide.term.slot] === guide.term.id) ||
           (guide?.waitingForIntro && methods.get(step.methodId)?.operation === "intro" && Boolean(gid));
         render(gid);
         if (advanceGuide) guide?.completeVerification();
@@ -512,7 +526,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
         errorTargetId = targetId;
         lastErrorRaw = state.diagnostics.map(item => item.data).join("\n");
         feedbackMessage.textContent = "Lean 检查未通过：\n" + lastErrorRaw;
-        if (guide?.waitingForH || guide?.waitingForIntro) guide.setStatus(feedbackMessage.textContent);
+        if (guide?.term || guide?.waitingForIntro) guide.setStatus(feedbackMessage.textContent);
         render();
       }
     } catch (error) {
@@ -523,7 +537,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
       const msg = errorText(error);
       serviceError = { message: msg, retry: () => void submitStep(targetId, draft, priorSteps) };
       feedbackMessage.textContent = msg;
-      if (guide?.waitingForH) guide.setStatus(`${msg} 请重新拖入 h 重试。`);
+      if (guide?.term) guide.setStatus(`${msg} 请重新拖入 ${guide.term.id} 重试。`);
       if (guide?.waitingForIntro) guide.setStatus(`${msg} 请再次点击 intro 重试。`);
       retryBtn.hidden = false;
       render();
@@ -997,8 +1011,8 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
             if (payload.kind === "tactic") {
               requestTacticInstall(goal.id, payload.methodId, payload.arity);
               guide.completeDrop();
-            } else {
-              requestTermInstall(goal.id, 0, payload.methodId);
+            } else if (guide.term) {
+              requestTermInstall(goal.id, guide.term.slot, payload.methodId);
             }
           },
         }),
@@ -1037,6 +1051,13 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
             methodBookHost.querySelector<HTMLElement>(`[data-method-id="${focus}"]`),
             board.querySelector<HTMLElement>(`.proof-branch[data-goal-id="${CSS.escape(exercise.rootGoal.id)}"]`),
           ].filter((el): el is HTMLElement => Boolean(el));
+          if (focus === "exact_hp" || (focus === "exact_h" && methods.get("exact")?.initialArguments === 2)) {
+            const second = focus === "exact_hp";
+            return [
+              methodBookHost.querySelector<HTMLElement>(`[data-method-id="${second ? "hp" : "h"}"]`),
+              board.querySelector<HTMLElement>(`.method-slot[data-slot-index="${second ? 1 : 0}"]`),
+            ].filter((el): el is HTMLElement => Boolean(el));
+          }
           if (focus === "apply_h" || focus === "exact_h") return [
             methodBookHost.querySelector<HTMLElement>('[data-method-id="h"]'),
             board.querySelector<HTMLElement>(`.proof-method[data-method-for="${CSS.escape(exercise.rootGoal.id)}"]`),
