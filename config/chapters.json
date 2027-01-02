@@ -28,7 +28,13 @@
         { "id": "level_03_1", "title": "重新认识蕴含", "label": "3.1", "prerequisites": [] },
         { "id": "level_03_1_1", "title": "第 3.1.1 关：用代码证明 P → Q", "label": "3.1.1", "prerequisites": ["level_03_1"], "rightOf": "level_03_1" },
         { "id": "level_03_2", "title": "引入假设（intro）", "label": "3.2", "prerequisites": ["level_03_1"] },
-        { "id": "level_03_3", "title": "连续引入多个假设", "label": "3.3", "prerequisites": ["level_03_2"] }
+        { "id": "level_03_3", "title": "连续引入多个假设", "label": "3.3", "prerequisites": ["level_03_2"] },
+        { "id": "level_03_4", "title": "将蕴含命题作为假设", "label": "3.4", "prerequisites": ["level_03_3"] },
+        {"id": "level_03_4_1", "title": "把证明树改写成代码", "label": "3.4.1", "prerequisites": ["level_03_4"], "rightOf": "level_03_4"},
+        {"id": "level_03_5", "title": "蕴含的传递性", "label": "3.5", "prerequisites": ["level_03_4"]},
+        {"id": "level_03_6", "title": "调换前提的顺序", "label": "3.6", "prerequisites": ["level_03_5"]},
+        {"id": "level_03_7", "title": "嵌套蕴含", "label": "3.7", "prerequisites": ["level_03_6"]},
+        {"id": "level_03_8", "title": "intro、apply、exact、have 综合练习", "label": "3.8", "prerequisites": ["level_03_7"]}
       ]
     },
     {

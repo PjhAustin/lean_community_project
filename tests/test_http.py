@@ -189,6 +189,9 @@ class HTTPTests(unittest.IsolatedAsyncioTestCase):
         intro = catalog["chapters"][2]["nodes"][2]
         self.assertEqual((intro["id"], intro["label"]), ("level_03_2", "3.2"))
         self.assertEqual(intro["prerequisites"], [first["id"]])
+        rule = next(n for n in catalog["chapters"][2]["nodes"] if n["label"] == "3.4")
+        self.assertEqual(rule["id"], "level_03_4")
+        self.assertEqual(rule["prerequisites"], ["level_03_3"])
         self.assertEqual(catalog["completedLevelIds"], ["level_01_1"])
         self.assertEqual([n["id"] for n in catalog["chapters"][0]["nodes"]], ["level_01_1", "level_01_2", "level_01_3", "level_01_4", "level_01_4_1"])
         code = catalog["chapters"][0]["nodes"][4]

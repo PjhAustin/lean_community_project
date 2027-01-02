@@ -1,0 +1,31 @@
+{
+  "id": "level_03_4_practice",
+  "title": "将蕴含命题作为假设 · 2/2",
+  "kind": "tree",
+  "contexts": [
+    { "id": "rule", "bindings": [{ "name": "P", "type": "Prop" }, { "name": "Q", "type": "Prop" }] }
+  ],
+  "tree": {
+    "engine": "lean",
+    "contextId": "rule",
+    "goalVisualTypeKey": "prop",
+    "prompt": "证明 P → (P → Q) → Q。前提的顺序变了，这次要怎样得到 Q 的证明？",
+    "rootGoal": { "id": "root", "expression": "P → (P → Q) → Q" },
+    "methods": [
+      { "id": "intro", "label": "intro", "kind": "tactic", "operation": "intro", "introduces": "hp", "codeExamples": ["intro hp"] },
+      { "id": "intro_h", "label": "intro", "kind": "tactic", "operation": "intro", "introduces": "h", "codeExamples": ["intro h"] },
+      { "id": "apply", "label": "apply", "kind": "tactic", "operation": "apply", "maxArguments": 1, "codeExamples": ["apply h"] },
+      { "id": "exact", "label": "exact", "kind": "tactic", "operation": "exact", "codeExamples": ["exact hp", "exact h hp"] },
+      { "id": "hp", "label": "hp", "kind": "term", "expression": "hp", "codeExamples": ["hp : P"] },
+      { "id": "h", "label": "h", "kind": "term", "expression": "h", "codeExamples": ["h : P → Q"] }
+    ],
+    "explanations": [
+      { "methodId": "intro", "arguments": ["hp"], "goal": "(P → Q) → Q", "text": "现在有了 hp : P。括号里的整个命题在最外层箭头的哪一边？" },
+      { "methodId": "intro_h", "arguments": ["h"], "goal": "Q", "text": "又见到熟悉的推理题了！你有 hp : P 和 h : P → Q。可以从条件出发，也可以从目标倒推。使用 exact 时，点「＋」可以增加一个空位。" },
+      { "methodId": "apply", "arguments": ["h"], "goal": "P", "text": "要用 h 得到 Q，还需要一份 P 的证明。第一次引入的假设还在吗？" }
+    ],
+    "nextLevelId": "level_03_4_1",
+    "nextLabel": "3.4.1 · 改写成代码",
+    "completionNote": "**同一条规则，两种用法**\n\n第一题的目标是 `P → Q`，直接交出 `h` 就够了。第二题的目标是 `Q`，需要让 `h` 用上 `hp`。\n\n**正向推理**　把 P 的证明交给 h，一步得到 Q。\n\n```lean\nintro hp\nintro h\nexact h hp\n```\n\n**反向推理**　用 h 把目标从 Q 变成 P，再交出 hp。\n\n```lean\nintro hp\nintro h\napply h\nexact hp\n```\n\n当 `P → Q` 在目标里时，`intro` 让我们先假设 P；当它作为条件 `h` 出现时，`apply h` 可以把证明 Q 的任务变成证明 P。\n\n如果再给你一条 `Q → R` 的规则，你能把两条规则连起来，证明 `P → R` 吗？"
+  }
+}

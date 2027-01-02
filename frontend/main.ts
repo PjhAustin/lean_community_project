@@ -8,7 +8,7 @@ import { lessonView } from "./components/lesson.js";
 import { withAtlas } from "./components/atlas.js";
 import type { Chapter } from "./navigation-model.js";
 import { errorText } from "./presentation.js";
-import { pendingPractice, provenLevelIds } from "./proof-memory.js";
+import { forgetProof, pendingPractice, provenLevelIds, rememberProof } from "./proof-memory.js";
 import { transitionView, type ViewMotion } from "./components/view-transition.js";
 
 const root = document.querySelector<HTMLElement>("#app");
@@ -105,13 +105,18 @@ async function start(root: HTMLElement): Promise<void> {
 
         let resetHandler: (() => void) | null = null;
         const isLiveTree = level.kind === "tree" && level.tree?.engine === "lean";
+        const isCode = level.code?.engine === "lean";
+        if (isCode) resetHandler = () => {
+          forgetProof(level.id);
+          void lesson(level.id, chapter);
+        };
         const lifecycle = new AbortController();
         await show(() => {
           const lessonEl = lessonView(level, markdown, colors, nextId => void lesson(nextId, chapter), {
             atlas,
             signal: lifecycle.signal,
             onNavigate: nextId => void lesson(nextId, chapter),
-            onFinishCode: () => completedLessons.add(id),
+            onFinishCode: () => rememberProof(level.id, [], level.code?.practiceLevelId),
             onFinishTutorial: nextId => {
               completedLessons.add(id);
               if (nextId) void lesson(nextId, chapter);
@@ -127,7 +132,7 @@ async function start(root: HTMLElement): Promise<void> {
         }, {
           backLabel: "返回关卡树",
           onBack: () => tree(chapter),
-          onReset: isLiveTree ? () => resetHandler?.() : undefined,
+          onReset: isLiveTree || isCode ? () => resetHandler?.() : undefined,
         }, () => {
           activeLesson = lifecycle;
           if (!resetHandler) root.querySelector<HTMLButtonElement>(".header-reset-link")?.setAttribute("hidden", "");

@@ -1,0 +1,70 @@
+{
+  "id": "level_03_8_3",
+  "kind": "code",
+  "title": "综合练习 · 代码 3/6　调换前提",
+  "contexts": [
+    {
+      "id": "logic",
+      "bindings": [
+        {
+          "name": "P",
+          "type": "Prop"
+        },
+        {
+          "name": "Q",
+          "type": "Prop"
+        },
+        {
+          "name": "R",
+          "type": "Prop"
+        }
+      ]
+    }
+  ],
+  "code": {
+    "engine": "lean",
+    "contextId": "logic",
+    "goal": "(Q → P → R) → P → Q → R",
+    "prompt": "用代码证明调换前提后的规则。每行写一步，可以用一行 intro 引入多个假设。",
+    "hints": [
+      "按照目标从左到右引入规则、P 的证明和 Q 的证明。",
+      "用 apply 调用规则。Lean 给出的第一个子目标是 Q，第二个是 P。"
+    ],
+    "completionNote": "规则要求先给 Q，再给 P。参数顺序由规则的类型决定。",
+    "allowedMethods": [
+      {
+        "id": "intro",
+        "label": "intro",
+        "kind": "tactic",
+        "codeExamples": [
+          "intro h hp"
+        ]
+      },
+      {
+        "id": "apply",
+        "label": "apply",
+        "kind": "tactic",
+        "codeExamples": [
+          "apply h"
+        ]
+      },
+      {
+        "id": "exact",
+        "label": "exact",
+        "kind": "tactic",
+        "codeExamples": [
+          "exact h hp"
+        ]
+      },
+      {
+        "id": "have",
+        "label": "have",
+        "kind": "tactic",
+        "codeExamples": [
+          "have hq : Q := h hp"
+        ]
+      }
+    ],
+    "practiceLevelId": "level_03_8_4"
+  }
+}

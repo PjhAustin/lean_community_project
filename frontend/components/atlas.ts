@@ -9,7 +9,7 @@ export function withAtlas(lesson: HTMLElement, atlas: Atlas, colors: Colors, lev
   const shell = element("div", "atlas-shell");
   const methods = methodBook(level.tree?.methods ?? level.code?.allowedMethods ?? [], colors,
     level.kind === "tree" && !level.introduction, level.kind === "code");
-  shell.append(bookSidebar(shell, atlas, colors, methods, level.kind === "tree" || !!level.code?.referenceLevelId), lesson);
+  shell.append(bookSidebar(shell, atlas, colors, methods, level.kind === "tree" || !!level.code?.referenceLevelId || !!level.code?.goal), lesson);
   return shell;
 }
 

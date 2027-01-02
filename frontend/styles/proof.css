@@ -226,3 +226,10 @@
 .method-slot.assumption-name { cursor: default; }
 .completion-card .completion-note { flex-basis: 100%; font-size: 15px; line-height: 1.8; }
 .proof-guide-text .markdown pre code { white-space: pre-wrap; }
+
+/* Leave room for both the proof name and its clear button in three-slot exact. */
+.proof-canvas .method-slots:has(> :nth-child(3)) .method-slot.is-filled {
+  justify-content: space-evenly;
+  gap: 2px;
+}
+.proof-canvas .method-slots:has(> :nth-child(3)) .slot-clear-btn { position: static; }

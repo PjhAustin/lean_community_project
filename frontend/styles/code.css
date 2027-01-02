@@ -88,3 +88,11 @@
   .code-editor-highlight { display: none; }
   .code-input-pane .proof-code { color: CanvasText; }
 }
+
+.practice-goal {
+  display: block; margin-bottom: 22px; font: 600 17px/1.8 var(--font-mono);
+  color: var(--text); text-wrap: balance;
+}
+.practice-hint { border-top: 1px solid var(--border); line-height: 1.75; }
+.practice-hint summary { cursor: pointer; padding-block: 12px; color: var(--accent-hover); }
+.practice-hint p { margin: 0 0 16px; color: var(--text-muted); }

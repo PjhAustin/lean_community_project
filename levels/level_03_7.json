@@ -1,0 +1,153 @@
+{
+  "id": "level_03_7",
+  "kind": "tree",
+  "title": "嵌套蕴含",
+  "contexts": [
+    {
+      "id": "logic",
+      "bindings": [
+        {
+          "name": "P",
+          "type": "Prop"
+        },
+        {
+          "name": "Q",
+          "type": "Prop"
+        },
+        {
+          "name": "R",
+          "type": "Prop"
+        }
+      ]
+    }
+  ],
+  "tree": {
+    "engine": "lean",
+    "contextId": "logic",
+    "goalVisualTypeKey": "prop",
+    "rootGoal": {
+      "id": "root",
+      "expression": "((P → Q) → R) → Q → R"
+    },
+    "prompt": "要使用 h 得到 R，先为它构造一份 P → Q 的证明。",
+    "methods": [
+      {
+        "id": "intro",
+        "label": "intro",
+        "kind": "tactic",
+        "operation": "intro",
+        "introduces": "h",
+        "codeExamples": [
+          "intro h"
+        ]
+      },
+      {
+        "id": "intro_hq",
+        "label": "intro",
+        "kind": "tactic",
+        "operation": "intro",
+        "introduces": "hq",
+        "codeExamples": [
+          "intro hq"
+        ]
+      },
+      {
+        "id": "intro_hp",
+        "label": "intro",
+        "kind": "tactic",
+        "operation": "intro",
+        "introduces": "hp",
+        "codeExamples": [
+          "intro hp"
+        ]
+      },
+      {
+        "id": "apply",
+        "label": "apply",
+        "kind": "tactic",
+        "operation": "apply",
+        "maxArguments": 1,
+        "codeExamples": [
+          "apply h"
+        ]
+      },
+      {
+        "id": "exact",
+        "label": "exact",
+        "kind": "tactic",
+        "operation": "exact",
+        "maxArguments": 2,
+        "codeExamples": [
+          "exact hq",
+          "exact hp"
+        ]
+      },
+      {
+        "id": "h",
+        "label": "h",
+        "kind": "term",
+        "expression": "h",
+        "codeExamples": [
+          "h : (P → Q) → R"
+        ]
+      },
+      {
+        "id": "hq",
+        "label": "hq",
+        "kind": "term",
+        "expression": "hq",
+        "codeExamples": [
+          "hq : Q"
+        ]
+      },
+      {
+        "id": "hp",
+        "label": "hp",
+        "kind": "term",
+        "expression": "hp",
+        "codeExamples": [
+          "hp : P"
+        ]
+      }
+    ],
+    "guide": [
+      {
+        "focus": "premise",
+        "text": "先读最外层的前提。规则 (P → Q) → R 需要的输入本身也是一个蕴含命题。"
+      },
+      {
+        "focus": "intro",
+        "text": "用 intro h 引入这条规则。",
+        "advance": "drop_intro"
+      },
+      {
+        "focus": "intro",
+        "text": "用 intro hq 引入 Q 的证明。",
+        "advance": "drop_intro"
+      },
+      {
+        "focus": "assumptions",
+        "text": "hq 能直接交给 h 吗？用 apply h 看看 Lean 要你证明什么。"
+      }
+    ],
+    "explanations": [
+      {
+        "methodId": "apply",
+        "arguments": [
+          "h"
+        ],
+        "goal": "P → Q",
+        "text": "目标里又出现了箭头！回想 3.2，先用 intro hp 假设 P，看看剩下的目标。"
+      },
+      {
+        "methodId": "intro_hp",
+        "arguments": [
+          "hp"
+        ],
+        "goal": "Q",
+        "text": "现在只需证明 Q。已有的哪份证明可以直接交给 exact？"
+      }
+    ],
+    "completionNote": "**子目标也可以是一条蕴含命题**\n\n`apply h` 产生一个目标 `P → Q`。这时又可以用 `intro` 了。\n\n```lean\nintro h hq\napply h\nintro hp\nexact hq\n```\n\n即使没有用到 hp，这份证明依然成立。因为我们已经有了 hq，不论给出哪一份 P 的证明，都能交出 Q 的证明。"
+  }
+}

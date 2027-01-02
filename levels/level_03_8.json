@@ -1,0 +1,119 @@
+{
+  "id": "level_03_8",
+  "kind": "tree",
+  "title": "综合练习 · 拖拽 1/6",
+  "contexts": [
+    {
+      "id": "logic",
+      "bindings": [
+        {
+          "name": "P",
+          "type": "Prop"
+        },
+        {
+          "name": "Q",
+          "type": "Prop"
+        },
+        {
+          "name": "R",
+          "type": "Prop"
+        }
+      ]
+    }
+  ],
+  "tree": {
+    "engine": "lean",
+    "contextId": "logic",
+    "goalVisualTypeKey": "prop",
+    "rootGoal": {
+      "id": "root",
+      "expression": "(Q → R) → (P → Q) → P → R"
+    },
+    "prompt": "第 1/6 题 · 拖拽。两条规则交换了位置。请从 P 推出 R。",
+    "methods": [
+      {
+        "id": "intro",
+        "label": "intro",
+        "kind": "tactic",
+        "operation": "intro",
+        "introduces": "hqr",
+        "codeExamples": [
+          "intro hqr"
+        ]
+      },
+      {
+        "id": "intro_hpq",
+        "label": "intro",
+        "kind": "tactic",
+        "operation": "intro",
+        "introduces": "hpq",
+        "codeExamples": [
+          "intro hpq"
+        ]
+      },
+      {
+        "id": "intro_hp",
+        "label": "intro",
+        "kind": "tactic",
+        "operation": "intro",
+        "introduces": "hp",
+        "codeExamples": [
+          "intro hp"
+        ]
+      },
+      {
+        "id": "apply",
+        "label": "apply",
+        "kind": "tactic",
+        "operation": "apply",
+        "maxArguments": 1,
+        "codeExamples": [
+          "apply hqr",
+          "apply hpq"
+        ]
+      },
+      {
+        "id": "exact",
+        "label": "exact",
+        "kind": "tactic",
+        "operation": "exact",
+        "maxArguments": 2,
+        "codeExamples": [
+          "exact hp"
+        ]
+      },
+      {
+        "id": "hqr",
+        "label": "hqr",
+        "kind": "term",
+        "expression": "hqr",
+        "codeExamples": [
+          "hqr : Q → R"
+        ]
+      },
+      {
+        "id": "hpq",
+        "label": "hpq",
+        "kind": "term",
+        "expression": "hpq",
+        "codeExamples": [
+          "hpq : P → Q"
+        ]
+      },
+      {
+        "id": "hp",
+        "label": "hp",
+        "kind": "term",
+        "expression": "hp",
+        "codeExamples": [
+          "hp : P"
+        ]
+      }
+    ],
+    "guide": [],
+    "explanations": [],
+    "completionNote": "规则出现的先后顺序变了，连接它们的中间命题仍是 Q。",
+    "practiceLevelId": "level_03_8_2",
+    "nextLabel": "下一题 · 拖拽 2/6"
+  }
+}

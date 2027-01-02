@@ -138,11 +138,20 @@ def load_levels(directory: Path) -> dict[str, Level]:
             source = levels.get(level.code.referenceLevelId)
             if source is None or source.kind != "tree" or source.tree is None or source.tree.engine != "lean":
                 raise ValueError("Code reference must be a real Lean tree level")
-        if level.tree and level.tree.practiceLevelId:
-            practice = levels.get(level.tree.practiceLevelId)
-            if (level.tree.nextLevelId or not practice or not practice.tree
-                    or practice.tree.engine != "lean" or practice.tree.practiceLevelId):
-                raise ValueError("Expected a standalone Lean exercise for the second part")
+        if level.code and level.code.goal and level.code.referenceLevelId:
+            raise ValueError("A code exercise must use either a goal or a reference")
+        if level.tree and level.tree.nextLevelId and level.tree.practiceLevelId:
+            raise ValueError("An exercise cannot have two continuations")
+        seen = {level.id}
+        current = level.tree or level.code
+        while current and current.practiceLevelId:
+            practice = levels.get(current.practiceLevelId)
+            if not practice or practice.id in seen:
+                raise ValueError("Missing or cyclic practice exercise")
+            seen.add(practice.id)
+            current = practice.tree or practice.code
+            if not current or current.engine != "lean" or (practice.code and not practice.code.goal):
+                raise ValueError("Practice needs an independent Lean exercise")
         if level.tree and level.tree.nextLevelId:
             target = levels.get(level.tree.nextLevelId)
             if target is None or target.code is None or target.code.referenceLevelId != level.id:

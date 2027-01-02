@@ -3,6 +3,17 @@ import { placeGuide } from "./guide-layout.js";
 import {element} from "./dom.js";
 import {markdownView} from "./markdown.js";
 
+// Display only. Lean supplies the goal and verifies every proof step.
+export function outerPremise(expression: string): string | undefined {
+  let depth = 0;
+  for (let i = 0; i < expression.length; i++) {
+    const char = expression[i];
+    if (char === "(") depth++;
+    if (char === ")" && --depth < 0) return;
+    if (char === "→" && depth === 0) return expression.slice(0, i).trimEnd();
+  }
+}
+
 interface SpotlightStep { text: string; focus: string; advance: string }
 interface GuideOptions {
   label?: string;

@@ -1,0 +1,163 @@
+{
+  "id": "level_03_6",
+  "kind": "tree",
+  "title": "调换前提的顺序",
+  "contexts": [
+    {
+      "id": "logic",
+      "bindings": [
+        {
+          "name": "P",
+          "type": "Prop"
+        },
+        {
+          "name": "Q",
+          "type": "Prop"
+        },
+        {
+          "name": "R",
+          "type": "Prop"
+        }
+      ]
+    }
+  ],
+  "tree": {
+    "engine": "lean",
+    "contextId": "logic",
+    "goalVisualTypeKey": "prop",
+    "rootGoal": {
+      "id": "root",
+      "expression": "(P → Q → R) → Q → P → R"
+    },
+    "prompt": "先拿到 Q，再拿到 P。想一想，规则 h 要先收到哪一个？",
+    "methods": [
+      {
+        "id": "intro",
+        "label": "intro",
+        "kind": "tactic",
+        "operation": "intro",
+        "introduces": "h",
+        "codeExamples": [
+          "intro h"
+        ]
+      },
+      {
+        "id": "intro_hq",
+        "label": "intro",
+        "kind": "tactic",
+        "operation": "intro",
+        "introduces": "hq",
+        "codeExamples": [
+          "intro hq"
+        ]
+      },
+      {
+        "id": "intro_hp",
+        "label": "intro",
+        "kind": "tactic",
+        "operation": "intro",
+        "introduces": "hp",
+        "codeExamples": [
+          "intro hp"
+        ]
+      },
+      {
+        "id": "apply",
+        "label": "apply",
+        "kind": "tactic",
+        "operation": "apply",
+        "maxArguments": 1,
+        "codeExamples": [
+          "apply h"
+        ]
+      },
+      {
+        "id": "exact",
+        "label": "exact",
+        "kind": "tactic",
+        "operation": "exact",
+        "maxArguments": 3,
+        "codeExamples": [
+          "exact hp",
+          "exact hq",
+          "exact h hp hq"
+        ]
+      },
+      {
+        "id": "h",
+        "label": "h",
+        "kind": "term",
+        "expression": "h",
+        "codeExamples": [
+          "h : P → Q → R"
+        ]
+      },
+      {
+        "id": "hq",
+        "label": "hq",
+        "kind": "term",
+        "expression": "hq",
+        "codeExamples": [
+          "hq : Q"
+        ]
+      },
+      {
+        "id": "hp",
+        "label": "hp",
+        "kind": "term",
+        "expression": "hp",
+        "codeExamples": [
+          "hp : P"
+        ]
+      }
+    ],
+    "guide": [
+      {
+        "focus": "premise",
+        "text": "括号里的 P → Q → R 是一条需要两个前提的规则。"
+      },
+      {
+        "focus": "intro",
+        "text": "用 intro h 一次引入整条规则。",
+        "advance": "drop_intro"
+      },
+      {
+        "focus": "current_goal",
+        "text": "对照 h 和当前目标。两边都要得到 R，但 P、Q 的位置发生了什么变化？"
+      },
+      {
+        "focus": "intro",
+        "text": "按照当前目标的顺序，先用 intro hq 引入 Q。",
+        "advance": "drop_intro"
+      },
+      {
+        "focus": "intro",
+        "text": "再用 intro hp 引入 P。",
+        "advance": "drop_intro"
+      },
+      {
+        "focus": "assumptions",
+        "text": "用 apply h 拆出两个子目标，分别交出证明。也可以把 exact 调到三个空位，依次填入规则和它需要的两份证明。"
+      }
+    ],
+    "explanations": [
+      {
+        "methodId": "apply",
+        "arguments": [
+          "h"
+        ],
+        "goal": "P",
+        "text": "h 先要 P，再要 Q。把 hp 交给 P 分支，把 hq 交给 Q 分支。"
+      },
+      {
+        "methodId": "exact",
+        "arguments": [
+          "hp"
+        ],
+        "goal": "Q",
+        "text": "另一个分支要证明 Q。看看最先引入的那份证明。"
+      }
+    ],
+    "completionNote": "**区分两种顺序**\n\n目标 `Q → P → R` 决定了引入顺序，先有 hq，再有 hp。规则 `h : P → Q → R` 决定了使用顺序，先给 hp，再给 hq。\n\n```lean\nintro h hq hp\napply h\nexact hp\nexact hq\n```\n\n第一行把三次 intro 合在了一起。最后三行也可以合写成 `exact h hp hq`。"
+  }
+}

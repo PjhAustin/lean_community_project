@@ -1,0 +1,37 @@
+{
+  "id": "level_03_4_1",
+  "kind": "code",
+  "title": "3.4.1 · 把证明树改写成代码",
+  "code": {
+    "engine": "lean",
+    "referenceLevelId": "level_03_4_practice",
+    "testReferenceSteps": [
+      {
+        "targetId": "root",
+        "methodId": "intro",
+        "arguments": [
+          "hp"
+        ]
+      },
+      {
+        "targetId": "goal_1",
+        "methodId": "intro_h",
+        "arguments": [
+          "h"
+        ]
+      },
+      {
+        "targetId": "goal_2",
+        "methodId": "exact",
+        "arguments": [
+          "h",
+          "hp"
+        ]
+      }
+    ],
+    "prompt": "对照 3.4 第二题的证明树，从根目标开始，把每个方法块和它的参数写成一行 Lean 代码。",
+    "allowedMethods": [],
+    "showGuide": false,
+    "completionNote": "引入规则后，既可以用 exact h hp 直接得到 Q，也可以用 apply h 把目标换成 P，再用 exact hp。"
+  }
+}

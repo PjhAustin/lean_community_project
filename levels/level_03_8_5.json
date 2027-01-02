@@ -1,0 +1,74 @@
+{
+  "id": "level_03_8_5",
+  "kind": "code",
+  "title": "综合练习 · 代码 5/6　保留中间结论",
+  "contexts": [
+    {
+      "id": "logic",
+      "bindings": [
+        {
+          "name": "P",
+          "type": "Prop"
+        },
+        {
+          "name": "Q",
+          "type": "Prop"
+        },
+        {
+          "name": "R",
+          "type": "Prop"
+        },
+        {
+          "name": "S",
+          "type": "Prop"
+        }
+      ]
+    }
+  ],
+  "code": {
+    "engine": "lean",
+    "contextId": "logic",
+    "goal": "(P → Q) → (Q → R) → (Q → R → S) → P → S",
+    "prompt": "试用 have 保存一份 Q 的证明，再把它用在两个地方。",
+    "hints": [
+      "给四个前提依次命名为 hpq、hqr、finish、hp。",
+      "写下 have hq : Q := hpq hp。用 apply finish 后，分别证明 Q 和 R。"
+    ],
+    "completionNote": "给中间结论命名后，hq 可以直接证明 Q，也能作为 hqr 的输入。",
+    "allowedMethods": [
+      {
+        "id": "intro",
+        "label": "intro",
+        "kind": "tactic",
+        "codeExamples": [
+          "intro h hp"
+        ]
+      },
+      {
+        "id": "apply",
+        "label": "apply",
+        "kind": "tactic",
+        "codeExamples": [
+          "apply h"
+        ]
+      },
+      {
+        "id": "exact",
+        "label": "exact",
+        "kind": "tactic",
+        "codeExamples": [
+          "exact h hp"
+        ]
+      },
+      {
+        "id": "have",
+        "label": "have",
+        "kind": "tactic",
+        "codeExamples": [
+          "have hq : Q := h hp"
+        ]
+      }
+    ],
+    "practiceLevelId": "level_03_8_6"
+  }
+}

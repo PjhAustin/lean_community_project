@@ -188,3 +188,31 @@ test('3.3 shows one intro at a time and keeps both proofs for the final choice',
     assert.deepEqual(visible('P Q : Prop\nhp : P\nhq : Q'), ['exact', 'hp', 'hq']);
   }
 });
+
+test('3.4 highlights the whole premise and reveals the rule only after its intro', async () => {
+  const {outerPremise} = await import('../dist/components/proof-guide.js');
+  const {visibleProofMethods} = await import('../dist/components/method-book.js');
+  const {tree} = JSON.parse(readFileSync(new URL('../../levels/level_03_4.json', import.meta.url)));
+  assert.equal(outerPremise(tree.rootGoal.expression), '(P → Q)');
+  assert.equal(outerPremise('((P → Q) → R) → S'), '((P → Q) → R)');
+  assert.equal(outerPremise('P'), undefined);
+  const {tree: practice} = JSON.parse(readFileSync(new URL(`../../levels/${tree.practiceLevelId}.json`, import.meta.url)));
+  assert.equal(outerPremise(practice.rootGoal.expression), 'P');
+  assert.deepEqual([...visibleProofMethods(tree.methods, 'P Q : Prop\nh : P → Q')], ['exact', 'h']);
+  const available = context => visibleProofMethods(practice.methods, context);
+  assert.ok(!available('P Q : Prop').has('h'));
+  assert.ok(!available('P Q : Prop\nhp : P').has('h'));
+  assert.deepEqual([...available('P Q : Prop\nhp : P\nh : P → Q')], ['apply', 'exact', 'hp', 'h']);
+});
+
+test('3.7 makes intro available again when apply produces an implication', async () => {
+  const {visibleProofMethods} = await import('../dist/components/method-book.js');
+  const {tree} = JSON.parse(readFileSync(new URL('../../levels/level_03_7.json', import.meta.url)));
+  const context = 'P Q R : Prop\nh : (P → Q) → R\nhq : Q';
+  const available = goal => visibleProofMethods(tree.methods, context, goal);
+  assert.ok(!available('R').has('intro_hp'));
+  assert.ok(available('P → Q').has('intro_hp'));
+  assert.ok(!available('P → Q').has('hp'));
+  const final = visibleProofMethods(tree.methods, context + '\nhp : P', 'Q');
+  assert.ok(final.has('hp') && final.has('hq') && !final.has('intro_hp'));
+});

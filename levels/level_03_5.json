@@ -1,0 +1,162 @@
+{
+  "id": "level_03_5",
+  "kind": "tree",
+  "title": "蕴含的传递性",
+  "contexts": [
+    {
+      "id": "logic",
+      "bindings": [
+        {
+          "name": "P",
+          "type": "Prop"
+        },
+        {
+          "name": "Q",
+          "type": "Prop"
+        },
+        {
+          "name": "R",
+          "type": "Prop"
+        }
+      ]
+    }
+  ],
+  "tree": {
+    "engine": "lean",
+    "contextId": "logic",
+    "goalVisualTypeKey": "prop",
+    "rootGoal": {
+      "id": "root",
+      "expression": "(P → Q) → (Q → R) → P → R"
+    },
+    "prompt": "把 P → Q 和 Q → R 连起来，证明 P → R。",
+    "methods": [
+      {
+        "id": "intro",
+        "label": "intro",
+        "kind": "tactic",
+        "operation": "intro",
+        "introduces": "hpq",
+        "codeExamples": [
+          "intro hpq"
+        ]
+      },
+      {
+        "id": "intro_hqr",
+        "label": "intro",
+        "kind": "tactic",
+        "operation": "intro",
+        "introduces": "hqr",
+        "codeExamples": [
+          "intro hqr"
+        ]
+      },
+      {
+        "id": "intro_hp",
+        "label": "intro",
+        "kind": "tactic",
+        "operation": "intro",
+        "introduces": "hp",
+        "codeExamples": [
+          "intro hp"
+        ]
+      },
+      {
+        "id": "apply",
+        "label": "apply",
+        "kind": "tactic",
+        "operation": "apply",
+        "maxArguments": 1,
+        "codeExamples": [
+          "apply hpq",
+          "apply hqr"
+        ]
+      },
+      {
+        "id": "exact",
+        "label": "exact",
+        "kind": "tactic",
+        "operation": "exact",
+        "maxArguments": 2,
+        "codeExamples": [
+          "exact hp"
+        ]
+      },
+      {
+        "id": "hpq",
+        "label": "hpq",
+        "kind": "term",
+        "expression": "hpq",
+        "codeExamples": [
+          "hpq : P → Q"
+        ]
+      },
+      {
+        "id": "hqr",
+        "label": "hqr",
+        "kind": "term",
+        "expression": "hqr",
+        "codeExamples": [
+          "hqr : Q → R"
+        ]
+      },
+      {
+        "id": "hp",
+        "label": "hp",
+        "kind": "term",
+        "expression": "hp",
+        "codeExamples": [
+          "hp : P"
+        ]
+      }
+    ],
+    "guide": [
+      {
+        "focus": "current_goal",
+        "text": "上一关只用了一条规则。这次要从 P 走到 R，哪一个命题能把两条规则连起来？"
+      },
+      {
+        "focus": "intro",
+        "text": "用 intro hpq 引入第一条规则 P → Q。",
+        "advance": "drop_intro"
+      },
+      {
+        "focus": "intro",
+        "text": "再用 intro hqr 引入 Q → R。",
+        "advance": "drop_intro"
+      },
+      {
+        "focus": "assumptions",
+        "text": "现在要证明 P → R。我们已经有了两条规则，还缺一个起点。"
+      },
+      {
+        "focus": "intro",
+        "text": "用 intro hp 假设 P 成立。",
+        "advance": "drop_intro"
+      },
+      {
+        "focus": "assumptions",
+        "text": "目标是 R。先找结论为 R 的规则，把 apply 放到目标右侧，再填入这条规则。"
+      }
+    ],
+    "explanations": [
+      {
+        "methodId": "apply",
+        "arguments": [
+          "hqr"
+        ],
+        "goal": "Q",
+        "text": "要得到 R，先证明 Q。哪条规则的结论是 Q？可以继续倒推，也可以用 exact 的两个空位完成。"
+      },
+      {
+        "methodId": "apply",
+        "arguments": [
+          "hpq"
+        ],
+        "goal": "P",
+        "text": "倒推到了起点 P。用 exact 交出它的证明。"
+      }
+    ],
+    "completionNote": "**从两个方向看同一条推理链**\n\n从目标倒推，先用 `apply hqr` 把 R 换成 Q，再用 `apply hpq` 把 Q 换成 P。\n\n从条件出发，可以用第二章的 `have` 给中间结论起个名字。引入三个假设后，余下的证明可以这样写。\n\n```lean\nhave hq : Q := hpq hp\nexact hqr hq\n```\n\n这里的 `hq` 是 Q 的证明，两条规则就通过它连了起来。"
+  }
+}

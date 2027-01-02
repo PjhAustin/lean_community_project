@@ -21,7 +21,7 @@ function renderHighlightedCode(container: HTMLElement, source: string, errorLine
     } else {
       for (const tok of tokens) {
         if (!tok) continue;
-        if (/^(apply|exact)$/.test(tok)) {
+        if (/^(intro|apply|exact|have)$/.test(tok)) {
           row.append(element("span", "tok-keyword", tok));
         } else if (terms.has(tok)) {
           row.append(element("span", "tok-term", tok));
@@ -48,8 +48,8 @@ export function codeWorkspace(level: Level, colors: Colors, onNavigate?: (id: st
   const root = element("section", "code-workspace");
   const exercise = level.code!;
   const playerProof = exercise.referenceLevelId ? getProof(exercise.referenceLevelId) : undefined;
-  const proof = playerProof ?? exercise.testReferenceSteps;
-  if (!proof?.length) {
+  const proof = playerProof ?? exercise.testReferenceSteps ?? [];
+  if (!exercise.goal && !proof.length) {
     const empty = element("div", "empty-state-card");
     empty.append(
       element("h2", "", "尚未完成前置关卡"),
@@ -64,14 +64,14 @@ export function codeWorkspace(level: Level, colors: Colors, onNavigate?: (id: st
   }
 
   const treePane = element("section", "reference-tree-pane");
-  const treeTitle = playerProof ? "前置关卡证明树" : "示例证明树";
-  treePane.setAttribute("aria-label", treeTitle + "，只读");
+  const treeTitle = exercise.goal ? "证明目标" : playerProof ? "前置关卡证明树" : "示例证明树";
+  treePane.setAttribute("aria-label", exercise.goal ? treeTitle : treeTitle + "，只读");
   const codePane = element("section", "code-input-pane");
   codePane.setAttribute("aria-label", "证明代码输入区");
   const infoPane = element("section", "lean-info-pane");
   infoPane.setAttribute("aria-label", "Lean Info");
 
-  treePane.append(element("h2", "pane-title", treeTitle + " · 只读"));
+  treePane.append(element("h2", "pane-title", exercise.goal ? treeTitle : treeTitle + " · 只读"));
   codePane.append(element("h2", "pane-title", "证明代码"));
   infoPane.append(element("h2", "pane-title", "Lean Info"));
 
@@ -143,7 +143,15 @@ export function codeWorkspace(level: Level, colors: Colors, onNavigate?: (id: st
   feedback.setAttribute("role", "status");
   codeBody.append(declaration, label, editorShell, actionRow, feedback);
 
-  root.append(element("p", "workspace-prompt", exercise.prompt), splitWorkspace([treePane, codePane, infoPane]));
+  const next = element("button", "check-button", "下一题");
+  next.type = "button";
+  next.hidden = true;
+  next.addEventListener("click", () => {
+    if (exercise.practiceLevelId) onNavigate?.(exercise.practiceLevelId);
+  });
+  actionRow.append(next);
+  root.append(element("p", "workspace-prompt", exercise.prompt),
+    splitWorkspace([treePane, codePane, infoPane], exercise.goal ? [0.27, 0.43, 0.30] : undefined));
 
   const showInfo = (state: CodeInfo) => {
     info.replaceChildren();
@@ -165,6 +173,8 @@ export function codeWorkspace(level: Level, colors: Colors, onNavigate?: (id: st
   };
 
   editor.addEventListener("input", () => {
+    next.hidden = true;
+    feedback.textContent = "可以随时提交，查看还需要证明什么。";
     currentErrorLine = null;
     syncEditorOverlay();
     stamp.textContent = "代码已修改，尚未检查；下方为上次验证状态。";
@@ -174,18 +184,22 @@ export function codeWorkspace(level: Level, colors: Colors, onNavigate?: (id: st
     if (submit.disabled || document.body.classList.contains("has-proof-guide")) return;
     submit.disabled = true;
     editor.readOnly = true;
+    next.hidden = true;
     feedback.textContent = "Lean 正在检查…";
     stamp.textContent = "正在验证当前提交…";
     try {
       const state = await submitControlledCode(level.id, editor.value, proof);
       if (signal?.aborted) return;
-      if (state.complete) onComplete?.();
+      if (state.complete) {
+        onComplete?.();
+        next.hidden = !exercise.practiceLevelId;
+      }
       currentErrorLine = state.errorLine;
       syncEditorOverlay();
       showInfo(state);
       stamp.textContent = "当前提交的 Lean 返回信息";
       feedback.textContent = state.complete
-        ? "Lean 证明检查通过。"
+        ? "Lean 证明检查通过。" + (exercise.completionNote ?? "")
         : state.ok
           ? "Lean 已执行，仍有待证明目标。"
           : "Lean 检查未通过。";
@@ -218,6 +232,23 @@ export function codeWorkspace(level: Level, colors: Colors, onNavigate?: (id: st
 
   void (async () => {
     try {
+      if (exercise.goal) {
+        const bindings = level.contexts!.find(c => c.id === exercise.contextId)!.bindings;
+        const context = bindings.map(b => `${b.name} : ${b.type}`);
+        declaration.textContent = `example ${context.map(c => `(${c})`).join(" ")} : ${exercise.goal} := by`;
+        treeBody.replaceChildren(element("code", "practice-goal", exercise.goal));
+        for (const [i, hint] of (exercise.hints ?? []).entries()) {
+          const item = element("details", "practice-hint");
+          item.append(element("summary", "", `提示 ${i + 1}`), element("p", "", hint));
+          treeBody.append(item);
+        }
+        showInfo({ok: true, complete: false, goals: [{context: context.join("\n"), expression: exercise.goal}],
+          diagnostics: [], errorLine: null});
+        stamp.textContent = "题目初始状态";
+        editor.readOnly = false;
+        submit.disabled = false;
+        return;
+      }
       const reference = await getReferenceTree(level.id, proof);
       if (signal?.aborted || !root.isConnected) return;
       treeBody.replaceChildren(liveTreeView(reference.level, colors, { referenceState: reference.state }));

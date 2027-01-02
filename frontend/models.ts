@@ -17,7 +17,7 @@ export interface GameModule {
 export interface ProofMethod {
   id: string; label: string; kind: "tactic" | "term";
   introduces?: string | null;
-  maxArguments?: 1 | 2;
+  maxArguments?: 1 | 2 | 3;
   operation: "apply" | "exact" | "intro" | null; expression: string | null;
   codeExamples: string[];
 }
@@ -30,7 +30,7 @@ export interface TreeExplanation {
 
 export interface ProofGuideStep {
   text: string;
-  focus: "none" | "propositions" | "hypothesis" | "implication" | "proof" | "apply" | "exact" | "apply_h" | "exact_h" | "current_goal" | "intro" | "assumption" | "assumptions";
+  focus: "none" | "propositions" | "hypothesis" | "implication" | "proof" | "apply" | "exact" | "apply_h" | "exact_h" | "current_goal" | "intro" | "assumption" | "assumptions" | "premise";
   advance: "next" | "drop_apply" | "drop_exact" | "drop_h" | "drop_intro";
 }
 
@@ -59,6 +59,10 @@ export interface TreeState {
   diagnostics: {severity: string; data: string}[]; source: string;
 }
 export interface CodeExercise {
+  goal?: string | null;
+  hints?: string[];
+  practiceLevelId?: string | null;
+  completionNote?: string | null;
   testReferenceSteps?: ProofStep[];
   showGuide?: boolean;
   prompt: string;

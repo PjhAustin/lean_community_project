@@ -144,6 +144,8 @@ def check_controlled_code(level_id: str, body: ControlledCodeRequest, request: R
     level = request.app.state.adapter.levels.get(level_id)
     if level is None or level.kind != "code" or level.code is None:
         raise UnknownModuleError("代码题目尚未配置。")
+    if level.code.engine == "lean" and level.code.goal:
+        return check_code(level, body.source, [], request.app.state.adapter.lean)
     if level.code.engine == "lean" and level.code.referenceLevelId:
         source = request.app.state.adapter.levels[level.code.referenceLevelId]
         return check_code(source, body.source, body.referenceSteps, request.app.state.adapter.lean)

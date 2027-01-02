@@ -1,0 +1,73 @@
+{
+  "id": "level_03_8_6",
+  "kind": "code",
+  "title": "综合练习 · 代码 6/6　串联规则",
+  "contexts": [
+    {
+      "id": "logic",
+      "bindings": [
+        {
+          "name": "P",
+          "type": "Prop"
+        },
+        {
+          "name": "Q",
+          "type": "Prop"
+        },
+        {
+          "name": "R",
+          "type": "Prop"
+        },
+        {
+          "name": "S",
+          "type": "Prop"
+        }
+      ]
+    }
+  ],
+  "code": {
+    "engine": "lean",
+    "contextId": "logic",
+    "goal": "((P → R) → S) → (P → Q) → (Q → R) → S",
+    "prompt": "把两条规则连成一条新规则，再用它证明 S。试着把四个方法都用上。",
+    "hints": [
+      "引入三个假设后，找到可以推出 S 的规则，用 apply 看它需要什么。",
+      "目标变成 P → R 后再引入 P。用 have 保存 Q 的证明，最后把这份证明交给 Q → R。"
+    ],
+    "completionNote": "六题全部通过！你已经能用 intro 引入假设，用 apply 找出子目标，用 have 保存中间结论，再用 exact 完成证明。",
+    "allowedMethods": [
+      {
+        "id": "intro",
+        "label": "intro",
+        "kind": "tactic",
+        "codeExamples": [
+          "intro h hp"
+        ]
+      },
+      {
+        "id": "apply",
+        "label": "apply",
+        "kind": "tactic",
+        "codeExamples": [
+          "apply h"
+        ]
+      },
+      {
+        "id": "exact",
+        "label": "exact",
+        "kind": "tactic",
+        "codeExamples": [
+          "exact h hp"
+        ]
+      },
+      {
+        "id": "have",
+        "label": "have",
+        "kind": "tactic",
+        "codeExamples": [
+          "have hq : Q := h hp"
+        ]
+      }
+    ]
+  }
+}

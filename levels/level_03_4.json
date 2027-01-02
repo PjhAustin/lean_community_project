@@ -1,0 +1,49 @@
+{
+  "id": "level_03_4",
+  "title": "将蕴含命题作为假设 · 1/2",
+  "kind": "tree",
+  "contexts": [
+    { "id": "rule", "bindings": [{ "name": "P", "type": "Prop" }, { "name": "Q", "type": "Prop" }] }
+  ],
+  "tree": {
+    "engine": "lean",
+    "contextId": "rule",
+    "goalVisualTypeKey": "prop",
+    "prompt": "证明 (P → Q) → P → Q。看看第一次引入的假设能否直接完成证明。",
+    "rootGoal": { "id": "root", "expression": "(P → Q) → P → Q" },
+    "methods": [
+      { "id": "intro", "label": "intro", "kind": "tactic", "operation": "intro", "introduces": "h", "codeExamples": ["intro h"] },
+      { "id": "exact", "label": "exact", "kind": "tactic", "operation": "exact", "maxArguments": 1, "codeExamples": ["exact h"] },
+      { "id": "h", "label": "h", "kind": "term", "expression": "h", "codeExamples": ["h : P → Q"] }
+    ],
+    "guide": [
+      {
+        "focus": "current_goal",
+        "text": "上一关，我们用 `intro hp` 引入了 P 的证明。\n\n这次，目标里又多了一对括号。第一次使用 `intro`，我们会得到 P 的证明，还是 Q 的证明？"
+      },
+      {
+        "focus": "premise",
+        "text": "先看最外层箭头的左边。括号把 **P → Q** 放在了一起，整个蕴含命题都是前提。\n\n给右边也补上括号，目标就读作 `(P → Q) → (P → Q)`。"
+      },
+      {
+        "focus": "intro",
+        "advance": "drop_intro",
+        "text": "还记得 3.1 吗？`P → Q` 本身就是一个命题，我们也可以假设它成立。\n\n点击 `intro h`，或把它拖到目标右侧的短线上。我们给这份证明取名叫 `h`。"
+      },
+      {
+        "focus": "hypothesis",
+        "text": "看，已有条件里出现了熟悉的 `h : P → Q`。\n\n只要给它一份 P 的证明，它就能给出一份 Q 的证明。可我们手里还没有 P 的证明，怎么办？"
+      },
+      {
+        "focus": "assumption",
+        "text": "再看看目标。我们要证明的是单独的 Q，还是整个 `P → Q`？\n\n把目标和 `h` 冒号右边的内容比一比。你能用 3.1 学过的方法直接完成证明吗？"
+      }
+    ],
+    "explanations": [
+      { "methodId": "intro", "arguments": ["h"], "goal": "P → Q", "text": "h 证明的命题和目标完全相同。把这份证明直接交给 Lean 吧。" }
+    ],
+    "completionNote": "这正是 3.1 里遇到过的证明！那时题目给了我们 `h`，这次我们用 `intro h` 自己引入了它。\n\n下一题把 P 放在最前面。等两个假设都引入后，看看还能不能直接交出 `h`。",
+    "practiceLevelId": "level_03_4_practice",
+    "nextLabel": "调换前提，再试一次"
+  }
+}

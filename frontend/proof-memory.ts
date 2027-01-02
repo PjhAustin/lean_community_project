@@ -6,8 +6,10 @@ export function rememberProof(id: string, steps: ProofStep[], practiceId?: strin
   proofs.set(id, {steps: structuredClone(steps), practiceId});
 }
 export function pendingPractice(id: string): string | undefined {
-  const practiceId = proofs.get(id)?.practiceId;
-  return practiceId && !proofs.has(practiceId) ? practiceId : undefined;
+  // The level loader verifies that practice chains are acyclic.
+  let next = proofs.get(id)?.practiceId;
+  while (next && proofs.has(next)) next = proofs.get(next)?.practiceId;
+  return next ?? undefined;
 }
 export function forgetProof(id: string): void { proofs.delete(id); }
 export function getProof(id: string): ProofStep[] | undefined {

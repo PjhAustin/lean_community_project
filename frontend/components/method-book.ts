@@ -10,7 +10,7 @@ export interface DragBlock { methodId: string; kind: "tactic" | "term"; arity: n
 export function readBlock(event: DragEvent): DragBlock | null {
   try {
     const value = JSON.parse(event.dataTransfer?.getData(BLOCK_MIME) ?? "");
-    if (typeof value.methodId !== "string" || !["tactic", "term"].includes(value.kind) || ![1, 2].includes(value.arity)) return null;
+    if (typeof value.methodId !== "string" || !["tactic", "term"].includes(value.kind) || ![1, 2, 3].includes(value.arity)) return null;
     return value;
   } catch { return null; }
 }
@@ -20,6 +20,7 @@ export function arityStepper(
   value: number,
   onChange: (next: number) => void,
   disabled = false,
+  maximum = 2,
 ): HTMLElement {
   const wrap = element("div", "arity-stepper");
   wrap.setAttribute("role", "group");
@@ -37,7 +38,7 @@ export function arityStepper(
   const plus = element("button", "arity-btn", "+");
   plus.type = "button";
   plus.setAttribute("aria-label", `增加 ${label} 的空位`);
-  plus.disabled = disabled || value >= 2;
+  plus.disabled = disabled || value >= maximum;
 
   minus.addEventListener("click", event => {
     event.stopPropagation();
@@ -45,7 +46,7 @@ export function arityStepper(
   });
   plus.addEventListener("click", event => {
     event.stopPropagation();
-    if (value < 2) onChange(value + 1);
+    if (value < maximum) onChange(value + 1);
   });
 
   wrap.append(minus, display, plus);
@@ -61,7 +62,7 @@ export interface MethodBookOptions {
 }
 
 // Only reveal a local proof once it occurs in the context returned by Lean.
-export function visibleProofMethods(methods: ProofMethod[], context: string): Set<string> {
+export function visibleProofMethods(methods: ProofMethod[], context: string, goal?: string): Set<string> {
   const bound = new Set(context.split("\n").flatMap(line => {
     const colon = line.indexOf(":");
     return colon < 0 ? [] : line.slice(0, colon).trim().split(/\s+/);
@@ -70,7 +71,7 @@ export function visibleProofMethods(methods: ProofMethod[], context: string): Se
   // Fixed binder names follow the order of introductions in this exercise.
   const nextIntro = methods.find(m => m.introduces && !bound.has(m.introduces));
   return new Set(methods.filter(m => {
-    if (m.introduces) return m === nextIntro;
+    if (m.introduces) return m === nextIntro && (goal === undefined || goal.includes("→"));
     return !localTerms.has(m.id) || bound.has(m.id);
   }).map(m => m.id));
 }
@@ -89,13 +90,14 @@ export function methodBook(
   }
 
   if (explain) {
+    const hasIntro = methods.some(method => method.introduces);
     for (const method of methods) {
-      if (method.kind === "term" && method.id === "h") continue;
+      if (!hasIntro && method.kind === "term" && method.id === "h") continue;
       const button = element("button", "method-item method-code-button");
       button.dataset.methodId = method.id;
       button.type = "button";
       const header = element("span", "method-item-head");
-      header.append(element("code", "", method.label), icon("more"));
+      header.append(element("code", "", method.introduces ? `intro ${method.introduces}` : method.label), icon("more"));
       button.append(header);
       button.style.backgroundColor = categoryColor(method.kind === "term" ? "proof" : "operation", colors);
       button.setAttribute("aria-expanded", "false");
@@ -146,7 +148,7 @@ export function methodBook(
         arityMap.set(method.id, next);
         rebuildStepper();
         options?.onArityChange?.(method.id, next);
-      });
+      }, false, method.maxArguments);
       stepperHost.replaceChildren(nextStepper);
     };
 

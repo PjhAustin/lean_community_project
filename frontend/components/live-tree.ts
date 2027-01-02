@@ -13,7 +13,7 @@ import {
   ProofHistory,
   type Draft,
 } from "./proof-history.js";
-import { proofGuide } from "./proof-guide.js";
+import { outerPremise, proofGuide } from "./proof-guide.js";
 import { setupProofCanvas } from "./proof-canvas.js";
 import { buildReadOnlyTree } from "./read-only-tree.js";
 import { explainProofState } from "./proof-feedback.js";
@@ -713,7 +713,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
     mark.append(icon("check"));
     const textWrap = element("div", "");
     textWrap.append(
-      element("h3", "completion-title", exercise.practiceLevelId ? "第一题通过！" : "证明完成！Lean 最终验证通过"),
+      element("h3", "completion-title", exercise.practiceLevelId ? "本题通过！" : "证明完成！Lean 最终验证通过"),
       element("p", "completion-sub", `本次使用了 ${usedMethods.join("、")}（共 ${state.steps.length} 步）`),
     );
     head.append(mark, textWrap);
@@ -753,7 +753,9 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
 
     // The active Lean goal owns the context. Keep the last one visible on success.
     const context = (state.nodes.find(n => n.open) ?? state.nodes.at(-1))?.context ?? "";
-    if (contextPre.dataset.context !== context) {
+    const goal = pendingGoal()?.expression ?? "";
+    if (contextPre.dataset.context !== context || contextPre.dataset.goal !== goal) {
+      contextPre.dataset.goal = goal;
       contextPre.dataset.context = context;
       contextPre.replaceChildren();
       for (const [index, line] of context.split("\n").entries()) {
@@ -762,7 +764,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
         contextPre.append(span, document.createTextNode("\n"));
       }
       if (hasIntro) {
-        const visible = visibleProofMethods(exercise.methods, context);
+        const visible = visibleProofMethods(exercise.methods, context, goal);
         if (selectedBlock && !visible.has(selectedBlock.methodId)) selectedBlock = null;
         methodBookHost.querySelectorAll<HTMLElement>(".method-item").forEach(item => {
           item.hidden = !visible.has(item.dataset.methodId!);
@@ -783,7 +785,14 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
       target.dataset.targetId = id;
       if (id === newlyCreatedGoalId) target.classList.add("is-new-goal");
       target.style.backgroundColor = typeColor(exercise.goalVisualTypeKey!, colors);
-      target.append(element("code", "goal-expression", node.expression));
+      const expression = element("code", "goal-expression", node.expression);
+      if (id === exercise.rootGoal.id && exercise.guide?.some(step => step.focus === "premise")) {
+        const premise = outerPremise(node.expression);
+        if (premise) expression.replaceChildren(
+          element("span", "goal-premise", premise), node.expression.slice(premise.length),
+        );
+      }
+      target.append(expression);
 
       const accepted = state.steps.find(step => step.targetId === id);
       const draft = drafts.get(id) ?? (accepted ? { methodId: accepted.methodId, slots: [...accepted.arguments] } : null);
@@ -847,7 +856,7 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
         top.append(element("code", "installed-method-name", method.label));
 
         const controls = element("div", "installed-method-controls");
-        if (!method.introduces && method.maxArguments !== 1) controls.append(arityStepper(method.label, draft.slots.length, next => requestArityChange(id, next), busy || Boolean(guide?.active) || locked));
+        if (!method.introduces && method.maxArguments !== 1) controls.append(arityStepper(method.label, draft.slots.length, next => requestArityChange(id, next), busy || Boolean(guide?.active) || locked, method.maxArguments));
 
         const removeBtn = element("button", "node-remove-btn", "×");
         removeBtn.type = "button";
@@ -1004,6 +1013,10 @@ export function liveTreeView(level: Level, colors: Colors, options?: LiveTreeOpt
         sidebar.querySelector<HTMLButtonElement>('.book-tab:last-child[aria-pressed="false"]')?.click();
         guide = proofGuide(exercise.guide, focus => {
           if (focus === "none") return [];
+          if (focus === "premise") {
+            const premise = board.querySelector<HTMLElement>(".goal-premise") ?? board.querySelector<HTMLElement>(".proof-goal");
+            return premise ? [premise] : [];
+          }
           if (focus === "intro") return [
             methodBookHost.querySelector<HTMLElement>("[data-introduces]:not([hidden])"),
             board.querySelector<HTMLElement>(`.proof-link[data-line-for="${CSS.escape(pendingGoal()?.id ?? "")}"]`),

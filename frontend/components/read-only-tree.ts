@@ -41,7 +41,7 @@ export function buildReadOnlyTree(level: Level, colors: Colors, state: TreeState
       const top = element("div", "installed-method-head");
       top.append(
         element("code", "installed-method-name", method.label),
-        element("span", "read-only-arity", `${accepted.arguments.length} 个空位`),
+        element("span", "read-only-arity", method.introduces ? "引入假设" : `${accepted.arguments.length} 个空位`),
       );
       installed.append(top);
 

@@ -1,9 +1,8 @@
 import { element } from "./dom.js";
 
-export function splitWorkspace(panes: HTMLElement[]): HTMLElement {
+export function splitWorkspace(panes: HTMLElement[], ratios = [0.5, 0.3, 0.2]): HTMLElement {
   const frame = element("div", "split-frame");
   const workspace = element("div", "split-workspace");
-  const ratios = [0.5, 0.3, 0.2];
   const handles: HTMLElement[] = [];
   const update = () => {
     workspace.style.gridTemplateColumns = ratios.map(ratio => `minmax(0, ${ratio}fr)`).join(" 8px ");
@@ -16,7 +15,7 @@ export function splitWorkspace(panes: HTMLElement[]): HTMLElement {
     if (index === panes.length - 1) return;
     const handle = element("div", "pane-divider");
     handle.setAttribute("role", "separator");
-    handle.setAttribute("aria-label", index === 0 ? "调整证明树与代码宽度" : "调整代码与 Lean Info 宽度");
+    handle.setAttribute("aria-label", index === 0 ? "调整题目与代码宽度" : "调整代码与 Lean Info 宽度");
     handle.setAttribute("aria-orientation", "vertical");
     handle.setAttribute("aria-valuemin", "8");
     handle.setAttribute("aria-valuemax", "92");

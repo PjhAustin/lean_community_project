@@ -51,7 +51,7 @@ export function lessonView(
       }));
     } else {
       main.append(element("h1", "exercise-title", level.title));
-      if (level.kind === "code" && level.code?.referenceLevelId) {
+      if (level.kind === "code" && (level.code?.referenceLevelId || level.code?.goal)) {
         main.classList.add("code-lesson");
         main.append(codeWorkspace(level, colors, navigate, options?.signal, options?.onFinishCode));
       } else {

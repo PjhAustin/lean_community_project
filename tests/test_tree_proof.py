@@ -67,6 +67,30 @@ class RealTreeTests(unittest.TestCase):
             self.assertIn("env", checked)
             self.assertFalse(any(m["severity"] == "error" for m in checked.get("messages", [])))
 
+    def test_implication_as_a_hypothesis(self):
+        levels = load_levels(ROOT / "levels")
+        first = levels["level_03_4"]
+        practice = levels[first.tree.practiceLevelId]
+        self.assertFalse(practice.tree.guide)
+        direct = check_tree(first, [step("intro", ["h"]), step("exact", ["h"], "goal_1")], self.lean)
+        self.assertTrue(direct["complete"])
+        self.assertEqual(direct["nodes"][1]["context"], "P Q : Prop\nh : P → Q")
+        self.assertEqual(direct["nodes"][1]["expression"], "P → Q")
+
+        prefix = [step("intro", ["hp"]), step("intro_h", ["h"], "goal_1")]
+        wrong = check_tree(practice, [*prefix, step("exact", ["h"], "goal_2")], self.lean)
+        self.assertFalse(wrong["ok"])
+        self.assertEqual(wrong["nodes"][2]["expression"], "Q")
+        self.assertEqual(wrong["nodes"][2]["context"], "P Q : Prop\nhp : P\nh : P → Q")
+        for suffix in ([step("exact", ["h", "hp"], "goal_2")],
+                       [step("apply", ["h"], "goal_2"), step("exact", ["hp"], "goal_3")]):
+            result = check_tree(practice, prefix + suffix, self.lean)
+            self.assertTrue(result["complete"])
+            self.assertNotIn("sorry", result["source"])
+            self.assertEqual(result["nodes"][1]["expression"], "(P → Q) → Q")
+            if len(suffix) == 2:
+                self.assertEqual(result["nodes"][3]["expression"], "P")
+
     def test_initial_context_and_apply_subgoal(self):
         initial = check_tree(self.level, [], self.lean)
         self.assertFalse(initial["complete"])

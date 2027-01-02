@@ -1,0 +1,119 @@
+{
+  "id": "level_03_8_2",
+  "kind": "tree",
+  "title": "综合练习 · 拖拽 2/6",
+  "contexts": [
+    {
+      "id": "logic",
+      "bindings": [
+        {
+          "name": "P",
+          "type": "Prop"
+        },
+        {
+          "name": "Q",
+          "type": "Prop"
+        },
+        {
+          "name": "R",
+          "type": "Prop"
+        }
+      ]
+    }
+  ],
+  "tree": {
+    "engine": "lean",
+    "contextId": "logic",
+    "goalVisualTypeKey": "prop",
+    "rootGoal": {
+      "id": "root",
+      "expression": "((Q → P) → R) → P → R"
+    },
+    "prompt": "第 2/6 题 · 拖拽。手里有 P 的证明，怎样构造规则需要的输入？",
+    "methods": [
+      {
+        "id": "intro",
+        "label": "intro",
+        "kind": "tactic",
+        "operation": "intro",
+        "introduces": "h",
+        "codeExamples": [
+          "intro h"
+        ]
+      },
+      {
+        "id": "intro_hp",
+        "label": "intro",
+        "kind": "tactic",
+        "operation": "intro",
+        "introduces": "hp",
+        "codeExamples": [
+          "intro hp"
+        ]
+      },
+      {
+        "id": "intro_hq",
+        "label": "intro",
+        "kind": "tactic",
+        "operation": "intro",
+        "introduces": "hq",
+        "codeExamples": [
+          "intro hq"
+        ]
+      },
+      {
+        "id": "apply",
+        "label": "apply",
+        "kind": "tactic",
+        "operation": "apply",
+        "maxArguments": 1,
+        "codeExamples": [
+          "apply h"
+        ]
+      },
+      {
+        "id": "exact",
+        "label": "exact",
+        "kind": "tactic",
+        "operation": "exact",
+        "maxArguments": 2,
+        "codeExamples": [
+          "exact hp",
+          "exact hq"
+        ]
+      },
+      {
+        "id": "h",
+        "label": "h",
+        "kind": "term",
+        "expression": "h",
+        "codeExamples": [
+          "h : (Q → P) → R"
+        ]
+      },
+      {
+        "id": "hp",
+        "label": "hp",
+        "kind": "term",
+        "expression": "hp",
+        "codeExamples": [
+          "hp : P"
+        ]
+      },
+      {
+        "id": "hq",
+        "label": "hq",
+        "kind": "term",
+        "expression": "hq",
+        "codeExamples": [
+          "hq : Q"
+        ]
+      }
+    ],
+    "guide": [],
+    "explanations": [],
+    "completionNote": "使用 h 后，目标变成了 `Q → P`。引入 Q 后，已有的 hp 就可以完成证明。接下来四题请独立写代码。",
+    "practiceLevelId": "level_03_8_3",
+    "nextLabel": "下一题 · 写代码 3/6"
+  }
+}

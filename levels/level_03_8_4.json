@@ -1,0 +1,70 @@
+{
+  "id": "level_03_8_4",
+  "kind": "code",
+  "title": "综合练习 · 代码 4/6　构造规则",
+  "contexts": [
+    {
+      "id": "logic",
+      "bindings": [
+        {
+          "name": "P",
+          "type": "Prop"
+        },
+        {
+          "name": "Q",
+          "type": "Prop"
+        },
+        {
+          "name": "R",
+          "type": "Prop"
+        }
+      ]
+    }
+  ],
+  "code": {
+    "engine": "lean",
+    "contextId": "logic",
+    "goal": "((P → R) → Q) → (P → P → R) → Q",
+    "prompt": "构造第一条规则需要的输入。同一份假设可以使用几次？",
+    "hints": [
+      "引入两条规则后，用第一条规则把 Q 换成 P → R。",
+      "引入 P 的证明后，第二条规则需要两份 P 的证明。试着两次使用同一个名字。"
+    ],
+    "completionNote": "一个假设可以反复使用。这里同一份 P 的证明满足了第二条规则的两个前提。",
+    "allowedMethods": [
+      {
+        "id": "intro",
+        "label": "intro",
+        "kind": "tactic",
+        "codeExamples": [
+          "intro h hp"
+        ]
+      },
+      {
+        "id": "apply",
+        "label": "apply",
+        "kind": "tactic",
+        "codeExamples": [
+          "apply h"
+        ]
+      },
+      {
+        "id": "exact",
+        "label": "exact",
+        "kind": "tactic",
+        "codeExamples": [
+          "exact h hp"
+        ]
+      },
+      {
+        "id": "have",
+        "label": "have",
+        "kind": "tactic",
+        "codeExamples": [
+          "have hq : Q := h hp"
+        ]
+      }
+    ],
+    "practiceLevelId": "level_03_8_5"
+  }
+}
